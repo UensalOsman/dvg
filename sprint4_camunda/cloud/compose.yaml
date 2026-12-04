@@ -1,0 +1,51 @@
+# Overlay for the course group's cloud host, combined with the repository's compose.yaml.
+name: ws26-g2-shopeasy
+services:
+  broker:
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ws26g2
+      RABBITMQ_DEFAULT_PASS: ${SHOPEASY_BROKER_PASSWORD:?}
+  rest:
+    restart: unless-stopped
+    environment:
+      SHOPEASY_START_WORKFLOW_FROM_REST: "1"
+      SHOPEASY_WORKER_TOKEN: ${SHOPEASY_WORKER_TOKEN:?}
+      SHOPEASY_BROKER_USER: ws26g2
+      SHOPEASY_BROKER_PASSWORD: ${SHOPEASY_BROKER_PASSWORD:?}
+  consumer:
+    restart: unless-stopped
+    environment:
+      SHOPEASY_BROKER_USER: ws26g2
+      SHOPEASY_BROKER_PASSWORD: ${SHOPEASY_BROKER_PASSWORD:?}
+      SHOPEASY_ACK_DELAY_SECONDS: "0"
+  producer:
+    profiles: [interactive]
+    environment:
+      SHOPEASY_BROKER_USER: ws26g2
+      SHOPEASY_BROKER_PASSWORD: ${SHOPEASY_BROKER_PASSWORD:?}
+  grpc:
+    restart: unless-stopped
+  soll-worker:
+    image: ws26-g2-shopeasy-worker:sprint4
+    build:
+      context: .
+      target: workflow-worker
+    restart: unless-stopped
+    volumes:
+      - app-data:/data
+    environment:
+      CAMUNDA_REST_ADDRESS: https://bru-2.zeebe.camunda.io/487e2664-45fe-4a21-9e53-860eddc37e5e
+      CAMUNDA_CLIENT_ID: ${CAMUNDA_CLIENT_ID:?}
+      CAMUNDA_CLIENT_SECRET: ${CAMUNDA_CLIENT_SECRET:?}
+      CAMUNDA_OAUTH_URL: ${CAMUNDA_OAUTH_URL:-https://login.cloud.camunda.io/oauth/token}
+      CAMUNDA_TOKEN_AUDIENCE: ${CAMUNDA_TOKEN_AUDIENCE:-zeebe.camunda.io}
+      SHOPEASY_REST_URL: http://rest:8000
+      SHOPEASY_WORKFLOW_DB: /data/returns.sqlite3
+      SHOPEASY_WORKER_TOKEN: ${SHOPEASY_WORKER_TOKEN:?}
+      SHOPEASY_GRPC_TARGET: grpc:50051
+    depends_on:
+      rest:
+        condition: service_healthy
+      grpc:
+        condition: service_healthy

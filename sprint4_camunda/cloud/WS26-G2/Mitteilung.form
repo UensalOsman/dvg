@@ -1,0 +1,23 @@
+{
+  "components": [
+    {
+      "id": "Text_Hinweis",
+      "type": "text",
+      "text": "**Retoure:** {{external_return_id}} · **Bestellung:** {{order_id}} · **Artikel:** {{sku}} · **Menge:** {{quantity}}"
+    },
+    {
+      "id": "F_closingNote",
+      "type": "textarea",
+      "key": "closingNote",
+      "label": "Kundeninformation im Übungsfall dokumentieren",
+      "validate": {
+        "required": true
+      }
+    }
+  ],
+  "type": "default",
+  "id": "WS26_G2_DVG_S4_Mitteilung",
+  "executionPlatform": "Camunda Cloud",
+  "executionPlatformVersion": "8.10.0",
+  "schemaVersion": 16
+}

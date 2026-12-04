@@ -1,0 +1,18 @@
+{
+  "components": [
+    {
+      "id": "F_mailText",
+      "type": "textarea",
+      "key": "mailText",
+      "label": "Eingegangene Retourenmail (Übungsdaten)",
+      "validate": {
+        "required": true
+      }
+    }
+  ],
+  "type": "default",
+  "id": "WS26_G2_DVG_S4_Mailstart",
+  "executionPlatform": "Camunda Cloud",
+  "executionPlatformVersion": "8.10.0",
+  "schemaVersion": 16
+}

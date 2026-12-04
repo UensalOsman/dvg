@@ -88,6 +88,12 @@ Eine tatsächliche Statusänderung erzeugt ein Ereignis `return.status_updated`.
 Der Producer sendet die Nachricht an die Queue `shopeasy.return.status.v1`.
 Der Consumer speichert das Ereignis und kann den Retourenstatus vorwärts aktualisieren.
 Ältere Ereignisse setzen einen fortgeschrittenen Status nicht zurück.
+Auch beim Consumer sind nur aufeinanderfolgende Statusänderungen erlaubt:
+`REGISTERED → RECEIVED → INSPECTED`. Ein Sprung von `REGISTERED` direkt auf
+`INSPECTED` wird ohne Speicherung und ohne erneute Zustellung abgewiesen.
+Doppelte und verspätete Ereignisse bleiben sicher verarbeitbar und setzen keinen
+Status zurück. Die Broker-Bestätigung beim Producer bestätigt nur die Zustellung
+an die Queue; eine fachliche Ablehnung erscheint im Consumer-Log.
 
 Ich habe mit KI-Unterstützung die Fehlerbehandlung umgesetzt:
 
@@ -105,8 +111,13 @@ und empfangene Nachrichten eingebunden. Außerdem habe ich mit KI-Unterstützung
 Docker-Konfiguration umgesetzt. Die KI hat dabei Code und Konfiguration erstellt
 und überarbeitet sowie offene Fragen zu Transaktionen, Volumes und Dienststart geklärt.
 
-REST und gRPC laufen gemeinsam im App-Container; RabbitMQ läuft in einem eigenen
-Container. Python, SQLite und Docker sind technische Entscheidungen dieser Umsetzung.
+REST und gRPC laufen in getrennten Images und Containern (`rest` und `grpc`).
+Jedes Image enthält nur den jeweiligen Servercode und Protokollclient. RabbitMQ
+läuft im Container `broker`. Der Producer gehört zum REST-Dienst; der Consumer
+läuft als eigenständiger AMQP-Client im Container `consumer`.
+REST, gRPC und Consumer verwenden weiterhin das vorhandene SQLite-Volume `app-data`, damit
+Retouren und bisherige Prüfergebnisse erhalten bleiben. SQLite koordiniert die
+Zugriffe über Transaktionen und WAL. Python, SQLite und Docker sind technische Entscheidungen dieser Umsetzung.
 RabbitMQ ist eine der in der Aufgabe erlaubten Broker-Optionen.
 
 ### 7. Funktionsprüfung und Dokumentation
@@ -123,6 +134,23 @@ und der vollständige Docker-Build und Start wurden geprüft.
 Die Prüfungen verwendeten temporäre Daten und eine eigene Queue. Ein separater
 Testcontainer und pytest gehören nicht zum aktuellen Projekt.
 
+Für die Trennung der Images gibt es zusätzlich `tests/test_split_services.py`.
+Die Integrationstests prüfen REST- und gRPC-Clients, RabbitMQ-Publish/Get,
+asynchrone Statusverarbeitung durch einen separaten Consumer-Prozess, Fehlerfälle und gespeicherte gRPC-Ergebnisse nach
+einem Neustart. Jeder Test verwendet temporäre Daten; der RabbitMQ-Test legt eine
+eigene Queue an und entfernt sie anschließend. Die Tests prüfen auch, dass das
+jeweils andere Servermodul fehlt und dessen Port nicht geöffnet wird.
+
+Bei laufendem Broker und gebauten Images aus PowerShell ausführen:
+
+```powershell
+Get-Content -Raw tests/test_split_services.py | docker compose run --rm -T --no-deps rest python -
+Get-Content -Raw tests/test_split_services.py | docker compose run --rm -T --no-deps grpc python -
+```
+
+Pro Image läuft der passende Integrationstest; der Test für das andere Image wird
+übersprungen. Beide Integrationstests waren am 03.11.2026 erfolgreich.
+
 ## Starten
 
 Voraussetzungen: Docker Desktop mit Linux-Engine läuft; die Hostports 8000, 50051,
@@ -131,7 +159,7 @@ Voraussetzungen: Docker Desktop mit Linux-Engine läuft; die Hostports 8000, 500
 Im Projektordner:
 
 ```powershell
-docker compose up --build -d --wait app
+docker compose up --build -d --wait rest grpc producer consumer
 docker compose ps
 ```
 
@@ -143,23 +171,34 @@ docker compose ps
 | RabbitMQ-Verwaltung | http://localhost:15672 |
 | AMQP | localhost:5672 |
 
+Der REST-Healthcheck prüft den Producer. Der separate Consumer verbindet sich
+unabhängig und versucht bei Verbindungsfehlern automatisch eine neue Verbindung.
+`docker compose logs consumer` zeigt den Clientstart und Verarbeitungsfehler.
+
 RabbitMQ-Anmeldung für die lokale Demo: `osman` / `passwort`.
+
+Falls noch der frühere gemeinsame `app`-Container läuft, ersetzt dieser
+Startbefehl ihn durch die beiden getrennten Dienste:
+
+```powershell
+docker compose up --build -d --wait --remove-orphans rest grpc producer consumer
+```
 
 ## REST vorführen
 
 ```powershell
-docker compose exec app python -m tools.rest_client list
-docker compose exec app python -m tools.rest_client list --marketplace AMAZON --status REGISTERED
-docker compose exec app python -m tools.rest_client order BESTELLUNG-DEMO-001
+docker compose exec rest python -m tools.rest_client list
+docker compose exec rest python -m tools.rest_client list --marketplace AMAZON --status REGISTERED
+docker compose exec rest python -m tools.rest_client order BESTELLUNG-DEMO-001
 ```
 
 Eine `return_id` aus der Liste übernehmen:
 
 ```powershell
 $retoureId = "HIER_RETURN_ID_EINFUEGEN"
-docker compose exec app python -m tools.rest_client get $retoureId
-docker compose exec app python -m tools.rest_client status $retoureId RECEIVED
-docker compose exec app python -m tools.rest_client status $retoureId INSPECTED
+docker compose exec rest python -m tools.rest_client get $retoureId
+docker compose exec rest python -m tools.rest_client status $retoureId RECEIVED
+docker compose exec rest python -m tools.rest_client status $retoureId INSPECTED
 ```
 
 Die Statusfolge muss eingehalten werden. Sprünge und Rückschritte liefern HTTP 409,
@@ -177,13 +216,108 @@ Invoke-RestMethod "http://localhost:8000/api/v1/status-updates?return_id=$retour
 Die Verarbeitung ist asynchron und kann kurz dauern. Eine leere RabbitMQ-Queue ist
 normal, wenn der Consumer alle Nachrichten bereits verarbeitet hat.
 
+Für die Vorführung verzögert Docker Compose die Consumer-Bestätigung standardmäßig
+um 20 Sekunden. In der RabbitMQ-Verwaltung unter **Queues and Streams** die Queue
+`shopeasy.return.status.v1` öffnen: Nach einer tatsächlichen REST-Statusänderung ist
+die Nachricht vorübergehend als **Unacked** sichtbar. Anschließend bestätigt der
+Consumer sie und RabbitMQ entfernt sie aus der Queue. Der Inhalt bereits zugestellter
+Nachrichten ist dort nicht über **Get messages** abrufbar; die empfangenen Inhalte
+zeigt weiterhin `/api/v1/status-updates`.
+
+Die Verzögerung dient nur der Sichtbarkeit in der Demo und ist keine Sprint-Anforderung.
+`SHOPEASY_ACK_DELAY_SECONDS` steuert die Wartezeit; mit `0` bestätigt der Consumer
+wieder direkt nach erfolgreicher Speicherung. Während der Wartezeit werden AMQP-
+Heartbeats weiter verarbeitet. Beim Beenden bleibt eine noch nicht bestätigte
+Nachricht für die erneute Zustellung verfügbar; die Ereigniskennung verhindert eine
+doppelte Speicherung. Da der Consumer nur eine unbestätigte Nachricht gleichzeitig
+anfordert, bleiben weitere Nachrichten während der Wartezeit als **Ready** in der Queue.
+
+### Status-Producer als eigener Client
+
+`tools/status_producer.py` ist ein interaktiver AMQP-Client im eigenen Docker-Dienst
+`producer`. Er benötigt keinen REST-Aufruf und keinen Zugriff auf die Datenbank.
+
+Bei laufenden Diensten im Terminal verbinden:
+
+```powershell
+docker attach --sig-proxy=false shopeasy-sprint2-rabbitmq-producer-1
+```
+
+Retouren-ID, passenden Marktplatz und gewünschten Status eingeben. Beim Verbinden
+kann der bereits ausgegebene erste Prompt fehlen; dann direkt die Retouren-ID
+eingeben und mit Enter bestätigen.
+Der Client zeigt die gesendete JSON-Nachricht und die Broker-Bestätigung an.
+Eine leere Retouren-ID beendet den Client. Mit Strg+P, danach Strg+Q wird nur das
+Terminal getrennt; der Client läuft weiter.
+
+Alternativ direkt einen interaktiven Producer-Container starten:
+
+```powershell
+docker compose run --rm producer
+```
+
+In einem zweiten Terminal `docker compose logs -f consumer` öffnen. Eine vorhandene
+Retouren-ID und den Marktplatz zuvor über Postman mit `GET /api/v1/returns` abfragen.
+Nach dem Senden zeigt der Consumer die Nachricht und aktualisiert den Status; den
+neuen Status anschließend wieder über Postman abrufen. Die Broker-Bestätigung
+allein bestätigt noch keine erfolgreiche Verarbeitung durch den Consumer.
+
+### RabbitMQ-Client
+
+Empfangene Nachrichten direkt beim Consumer anzeigen:
+
+```powershell
+docker compose logs -f consumer
+```
+
+Alternativ in Docker Desktop den Container `consumer` öffnen und **Logs** wählen.
+Der Client zeigt den vollständigen JSON-Inhalt, die Speicherung beziehungsweise
+Duplikaterkennung und nach der Wartezeit die Bestätigung (`ACK`). Während diese
+Ansicht geöffnet ist, in Postman den Retourenstatus ändern.
+
+Docker Compose startet den Consumer automatisch als eigenen Dienst. Für einen
+manuellen Start im Vordergrund zuerst den laufenden Consumer stoppen:
+
+```powershell
+docker compose stop consumer
+docker compose run --rm --no-deps consumer
+```
+
+Mit Strg+C beenden. Anschließend `docker compose up -d consumer` ausführen.
+Lokal: `python -m tools.rabbitmq_client consume --data-dir <Datenverzeichnis>`.
+Das Verzeichnis muss die SQLite-Datei des lokal laufenden REST-Dienstes enthalten.
+
+
+`tools/rabbitmq_client.py` verbindet sich direkt über AMQP mit RabbitMQ. Der Client
+sendet persistente Statusereignisse mit Publisher-Bestätigung, liest eine
+wartende Nachricht oder verarbeitet mit `consume` fortlaufend Statusereignisse.
+Der Consumer speichert Ereignisse und bestätigt sie erst danach. Er verwendet
+dasselbe Datenverzeichnis wie der REST-Dienst.
+
+Eine vorhandene `return_id` und den zugehörigen Marktplatz aus der REST-Liste übernehmen:
+
+```powershell
+docker compose exec rest python -m tools.rabbitmq_client publish $retoureId AMAZON RECEIVED
+docker compose exec rest python -m tools.rabbitmq_client get
+```
+
+`publish` sendet direkt an den Broker. Der separate Consumer-Client prüft die Nachricht und
+aktualisiert den Status nur vorwärts. Eine Broker-Bestätigung bestätigt die
+Zustellung an die Queue; die Verarbeitung zeigt `/api/v1/status-updates`.
+`get` zeigt nur wartende Nachrichten; bereits vom Consumer abgeholte Nachrichten
+sind damit nicht sichtbar. Der Aufruf entfernt keine Nachricht dauerhaft.
+
+Bei lokalem Python-Aufruf lassen sich `--host`, `--port`, `--username`, `--password`
+und `--vhost` vor dem Unterbefehl angeben. Im REST-Container übernimmt der Client
+die vorhandenen `SHOPEASY_BROKER_*`-Umgebungsvariablen für Host und Anmeldung.
+
 ## gRPC vorführen
 
 ```powershell
-docker compose exec app python -m tools.warehouse_client check RET-PROF-001 SKU-001 AS_NEW --tags-present --original-packaging
-docker compose exec app python -m tools.warehouse_client check RET-PROF-002 SKU-001 DAMAGED
-docker compose exec app python -m tools.warehouse_client check RET-PROF-003 SKU-001 MINOR_WEAR
-docker compose exec app python -m tools.warehouse_client result RET-PROF-001 SKU-001
+docker compose exec grpc python -m tools.warehouse_client check RET-PROF-001 SKU-001 AS_NEW --tags-present --original-packaging
+docker compose exec grpc python -m tools.warehouse_client check RET-PROF-002 SKU-001 DAMAGED
+docker compose exec grpc python -m tools.warehouse_client check RET-PROF-003 SKU-001 MINOR_WEAR
+docker compose exec grpc python -m tools.warehouse_client result RET-PROF-001 SKU-001
 ```
 
 Die ersten drei Aufrufe liefern `ACCEPT`, `REJECT` und `MANUAL_REVIEW`.
@@ -194,8 +328,8 @@ Für eine Stapelprüfung eine JSON-Datei mit `items` gemäß `ConditionCheckBatc
 verwenden. Die Datei muss im Container erreichbar sein:
 
 ```powershell
-docker compose cp meine-pruefungen.json app:/tmp/pruefungen.json
-docker compose exec app python -m tools.warehouse_client batch /tmp/pruefungen.json
+docker compose cp meine-pruefungen.json grpc:/tmp/pruefungen.json
+docker compose exec grpc python -m tools.warehouse_client batch /tmp/pruefungen.json
 ```
 
 ## Beenden
@@ -215,9 +349,11 @@ Die Datenvolumes bleiben erhalten.
 | `shopeasy/grpc_service.py` | gRPC-Serverstart |
 | `shopeasy/messaging.py` | RabbitMQ-Producer und Consumer |
 | `shopeasy/storage.py` | Speicherung, Mock-Daten, Outbox und Deduplizierung |
-| `shopeasy/runtime.py`, `shopeasy/__main__.py` | Gemeinsamer Anwendungsstart |
+| `shopeasy/runtime.py`, `shopeasy/__main__.py` | Getrennter Start mit `--service rest` oder `--service grpc` |
 | `tools/rest_client.py` | REST-Client |
 | `tools/warehouse_client.py` | gRPC-Client |
+| `tools/status_producer.py` | Interaktiver Status-Producer im eigenen Container |
+| `tools/rabbitmq_client.py` | RabbitMQ-Client mit `publish`, `get` und eigenständigem `consume` |
 | `tools/generate_proto.py` | Generierung der gRPC-Stubs |
 | `compose.yaml`, `Dockerfile`, `requirements*.txt` | Ausführungsumgebung |
 

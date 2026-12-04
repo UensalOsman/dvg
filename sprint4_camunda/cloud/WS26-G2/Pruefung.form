@@ -1,0 +1,48 @@
+{
+  "components": [
+    {
+      "type": "text",
+      "id": "Text_retoure",
+      "text": "**Retoure:** {{return_id}}  \n**Bestellung:** {{order_id}} · **Artikel:** {{sku}} · **Menge:** {{quantity}}"
+    },
+    {
+      "type": "text",
+      "id": "Text_empfehlung",
+      "text": "**Begründung des Prüfdienstes:** {{decisionReason}}"
+    },
+    {
+      "type": "select",
+      "id": "Field_manualDecision",
+      "key": "manualDecision",
+      "label": "Entscheidung",
+      "values": [
+        {
+          "label": "Annehmen",
+          "value": "ACCEPT"
+        },
+        {
+          "label": "Ablehnen",
+          "value": "REJECT"
+        }
+      ],
+      "validate": {
+        "required": true
+      }
+    },
+    {
+      "type": "textfield",
+      "id": "Field_reviewReason",
+      "key": "reviewReason",
+      "label": "Begründung der Entscheidung",
+      "validate": {
+        "required": true,
+        "maxLength": 250
+      }
+    }
+  ],
+  "type": "default",
+  "id": "WS26_G2_DVG_S4_Pruefung",
+  "executionPlatform": "Camunda Cloud",
+  "executionPlatformVersion": "8.10.0",
+  "schemaVersion": 16
+}

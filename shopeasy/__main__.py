@@ -1,3 +1,4 @@
+import argparse
 import logging
 import os
 import signal
@@ -8,6 +9,9 @@ from .runtime import Application
 
 
 def main():
+    parser = argparse.ArgumentParser(description="ShopEasy REST- oder gRPC-Server")
+    parser.add_argument("--service", choices=["rest", "grpc"], default="rest")
+    options = parser.parse_args()
     logging.basicConfig(level=logging.WARNING,format="%(levelname)s: %(message)s")
     stopped = threading.Event()
     for signal_number in (signal.SIGINT,signal.SIGTERM):
@@ -19,10 +23,13 @@ def main():
         broker_username=os.environ.get("SHOPEASY_BROKER_USER","demo"),
         broker_password=os.environ.get("SHOPEASY_BROKER_PASSWORD","demo"),
         broker_vhost=os.environ.get("SHOPEASY_BROKER_VHOST","/"),
+        ack_delay_seconds=os.environ.get("SHOPEASY_ACK_DELAY_SECONDS","0"),
+        service=options.service,
     )
     try:
         application.start()
-        print("ShopEasy bereit: REST :8000, gRPC :50051; RabbitMQ im separaten Container.",flush=True)
+        endpoint = "REST :8000" if options.service == "rest" else "gRPC :50051"
+        print(f"ShopEasy bereit: {endpoint}.",flush=True)
         stopped.wait()
     finally:
         application.stop()

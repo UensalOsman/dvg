@@ -1,0 +1,24 @@
+{
+  "components": [
+    {
+      "type": "text",
+      "id": "Text_retoure",
+      "text": "**Retoure:** {{return_id}}  \n**Bestellung:** {{order_id}} · **Artikel:** {{sku}} · **Menge:** {{quantity}}"
+    },
+    {
+      "type": "textfield",
+      "id": "Field_trackingReference",
+      "key": "trackingReference",
+      "label": "Nummer des bereitgestellten Retourenlabels",
+      "validate": {
+        "required": true,
+        "maxLength": 250
+      }
+    }
+  ],
+  "type": "default",
+  "id": "WS26_G2_DVG_S4_Label",
+  "executionPlatform": "Camunda Cloud",
+  "executionPlatformVersion": "8.10.0",
+  "schemaVersion": 16
+}

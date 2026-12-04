@@ -1,0 +1,118 @@
+{
+  "components": [
+    {
+      "id": "Text_Hinweis",
+      "type": "text",
+      "text": "**Rückmeldung der Retouren-API:** {{dataIssue}}"
+    },
+    {
+      "id": "F_return_id",
+      "type": "textfield",
+      "key": "return_id",
+      "label": "Gültige REST-Retouren-ID",
+      "validate": {
+        "required": true
+      },
+      "conditional": {
+        "hide": "= channel != \"REST\""
+      }
+    },
+    {
+      "type": "select",
+      "id": "Field_marketplace",
+      "key": "marketplace",
+      "label": "Verkaufskanal",
+      "values": [
+        {
+          "label": "ShopEasy-Webshop",
+          "value": "WEBSHOP"
+        },
+        {
+          "label": "Amazon",
+          "value": "AMAZON"
+        },
+        {
+          "label": "Zalando",
+          "value": "ZALANDO"
+        }
+      ],
+      "validate": {
+        "required": true
+      },
+      "conditional": {
+        "hide": "= channel = \"REST\""
+      }
+    },
+    {
+      "type": "textfield",
+      "id": "Field_external_return_id",
+      "key": "external_return_id",
+      "label": "Externe Meldenummer",
+      "validate": {
+        "required": true,
+        "maxLength": 100
+      },
+      "conditional": {
+        "hide": "= channel = \"REST\""
+      }
+    },
+    {
+      "type": "textfield",
+      "id": "Field_order_id",
+      "key": "order_id",
+      "label": "Bestellnummer",
+      "validate": {
+        "required": true,
+        "maxLength": 100
+      },
+      "conditional": {
+        "hide": "= channel = \"REST\""
+      }
+    },
+    {
+      "type": "textfield",
+      "id": "Field_sku",
+      "key": "sku",
+      "label": "Artikelnummer (SKU)",
+      "validate": {
+        "required": true,
+        "maxLength": 100
+      },
+      "conditional": {
+        "hide": "= channel = \"REST\""
+      }
+    },
+    {
+      "type": "number",
+      "id": "Field_quantity",
+      "key": "quantity",
+      "label": "Anzahl",
+      "validate": {
+        "required": true,
+        "min": 1
+      },
+      "decimalDigits": 0,
+      "conditional": {
+        "hide": "= channel = \"REST\""
+      }
+    },
+    {
+      "type": "textfield",
+      "id": "Field_reason",
+      "key": "reason",
+      "label": "Retourengrund",
+      "validate": {
+        "required": true,
+        "maxLength": 500
+      },
+      "conditional": {
+        "hide": "= channel = \"REST\""
+      }
+    }
+  ],
+  "type": "default",
+  "id": "WS26_G2_DVG_S4_Klaerung",
+  "executionPlatform": "Camunda Cloud",
+  "executionPlatformVersion": "8.10.0",
+  "schemaVersion": 16
+}

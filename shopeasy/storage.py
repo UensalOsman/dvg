@@ -68,6 +68,11 @@ class Store:
                     payload TEXT NOT NULL,
                     consumed_at TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS workflow_starts (
+                    return_id TEXT PRIMARY KEY,
+                    next_attempt INTEGER NOT NULL DEFAULT 0,
+                    process_instance_key TEXT
+                );
             """)
 
     @contextmanager
@@ -172,6 +177,46 @@ class Store:
                     (return_id, payload["marketplace"], payload["external_return_id"], canonical(payload), "REGISTERED", now()),
                 )
 
+    def register_return(self, payload, *, enqueue_workflow=False):
+        """Derselbe externe Vorgang darf nach einem Verbindungsabbruch erneut ankommen."""
+        market = payload["marketplace"]
+        external_id = payload["external_return_id"]
+        return_id = str(uuid5(NAMESPACE_URL, f"shopeasy:{market}:{external_id}"))
+        with self.transaction() as connection:
+            inserted = connection.execute(
+                "INSERT OR IGNORE INTO returns VALUES (?,?,?,?,?,?)",
+                (return_id, market, external_id, canonical(payload), "REGISTERED", now()),
+            )
+            record = self._read(connection, return_id)
+            if any(record[key] != value for key, value in payload.items()):
+                raise DomainError("CONFLICT", "Die externe Retourennummer hat bereits andere Meldedaten.")
+            if enqueue_workflow and inserted.rowcount:
+                connection.execute("INSERT INTO workflow_starts(return_id) VALUES (?)", (return_id,))
+            return record
+
+    def claim_workflow_start(self):
+        # A second worker may take over after a crash. Never hold a SQLite lock during HTTP.
+        with self.transaction() as connection:
+            row = connection.execute("""
+                SELECT return_id FROM workflow_starts
+                WHERE process_instance_key IS NULL AND next_attempt <= unixepoch()
+                ORDER BY next_attempt, rowid LIMIT 1
+            """).fetchone()
+            if row:
+                connection.execute(
+                    "UPDATE workflow_starts SET next_attempt = unixepoch() + 90 WHERE return_id = ?",
+                    (row["return_id"],),
+                )
+                return row["return_id"]
+        return None
+
+    def confirm_workflow_start(self, return_id, instance_key):
+        with self.connection() as connection:
+            connection.execute("""
+                UPDATE workflow_starts SET process_instance_key = ?
+                WHERE return_id = ? AND process_instance_key IS NULL
+            """, (instance_key, return_id))
+
     def pending(self):
         with self.connection() as connection:
             return [dict(row) for row in connection.execute("SELECT * FROM outbox WHERE published_at IS NULL ORDER BY sequence LIMIT 100")]
@@ -194,7 +239,7 @@ class Store:
             raise ValueError("Unbekannte Ereignisversion.")
         if event.get("event_type") != "return.status_updated" or event.get("status") not in STATUSES:
             raise ValueError("Unbekanntes Statusereignis.")
-        if event.get("marketplace") not in ("AMAZON", "ZALANDO"):
+        if event.get("marketplace") not in ("AMAZON", "ZALANDO", "WEBSHOP"):
             raise ValueError("Unbekannter Marktplatz.")
         UUID(event["event_id"])
         validate_uuid(event["return_id"])
@@ -208,6 +253,8 @@ class Store:
             if event["marketplace"] != record["marketplace"]:
                 raise ValueError("Marktplatz passt nicht zur Retoure.")
             cursor = connection.execute("INSERT OR IGNORE INTO received_events(event_id,return_id,payload,consumed_at) VALUES (?,?,?,?)", (event["event_id"],event["return_id"],canonical(event),now()))
+            if cursor.rowcount == 1 and STATUS_ORDER[event["status"]] > STATUS_ORDER[record["status"]] + 1:
+                raise DomainError("CONFLICT", "Erlaubt ist REGISTERED -> RECEIVED -> INSPECTED.")
             if cursor.rowcount == 1 and STATUS_ORDER[event["status"]] > STATUS_ORDER[record["status"]]:
                 connection.execute("UPDATE returns SET status=? WHERE return_id=?", (event["status"], event["return_id"]))
             return cursor.rowcount == 1

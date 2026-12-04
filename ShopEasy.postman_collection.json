@@ -1,0 +1,76 @@
+{
+  "info": {
+    "name": "ShopEasy – Sprint 2",
+    "description": "REST-Demo. Zuerst den aktuellen Status abrufen. Statusänderungen erzeugen automatisch RabbitMQ-Ereignisse. gRPC separat mit proto/article_condition_service.proto an localhost:50051 verwenden.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8000" },
+    { "key": "externalReturnId", "value": "WS26-G2-POSTMAN-001" },
+    { "key": "returnId", "value": "c14b7772-f3ba-577c-ba4f-49ec19aeb18a" },
+    { "key": "orderId", "value": "BESTELLUNG-DEMO-001" }
+  ],
+  "item": [
+    {
+      "name": "Sprint 4 – Retoure anmelden",
+      "request": {
+        "method": "POST",
+        "description": "Für die Cloud baseUrl auf die Sprint-2-API setzen. Für jeden neuen Fall externalReturnId ändern. Dieselbe Meldung kann wiederholt werden.",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"marketplace\": \"AMAZON\",\n  \"external_return_id\": \"{{externalReturnId}}\",\n  \"order_id\": \"WS26-G2-ORDER-001\",\n  \"sku\": \"SHIRT-BLAU-M\",\n  \"quantity\": 1,\n  \"reason\": \"Groesse passt nicht\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/v1/returns"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "if (pm.response.code === 200) {",
+        "  const record = pm.response.json();",
+        "  pm.collectionVariables.set('returnId', record.return_id);",
+        "  pm.collectionVariables.set('orderId', record.order_id);",
+        "}"
+      ] } }]
+    },
+    {
+      "name": "1 – Verbindungen prüfen",
+      "request": { "method": "GET", "url": "{{baseUrl}}/health" }
+    },
+    {
+      "name": "2 – Alle Retouren",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/returns" }
+    },
+    {
+      "name": "3 – Retouren filtern",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/returns?marketplace=AMAZON&status=REGISTERED" }
+    },
+    {
+      "name": "4 – Einzelne Retoure und aktuellen Status abrufen",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/returns/{{returnId}}" }
+    },
+    {
+      "name": "5 – Bestellung abrufen",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/orders/{{orderId}}" }
+    },
+    {
+      "name": "6 – REGISTERED auf RECEIVED ändern",
+      "request": {
+        "method": "PATCH",
+        "description": "Bei REGISTERED verwenden. Derselbe Status erzeugt kein neues Ereignis. Rückschritte liefern HTTP 409.",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"status\": \"RECEIVED\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/v1/returns/{{returnId}}/status"
+      }
+    },
+    {
+      "name": "7 – RECEIVED auf INSPECTED ändern",
+      "request": {
+        "method": "PATCH",
+        "description": "Bei RECEIVED verwenden. Ein Sprung von REGISTERED auf INSPECTED liefert HTTP 409.",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"status\": \"INSPECTED\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/v1/returns/{{returnId}}/status"
+      }
+    },
+    {
+      "name": "8 – Über RabbitMQ empfangene Ereignisse",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/status-updates?return_id={{returnId}}" }
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+services:
+  rest:
+    image: shopeasy-sprint4-rest:local
+  grpc:
+    image: shopeasy-sprint4-grpc:local
+  consumer:
+    image: shopeasy-sprint4-rest:local
+    environment:
+      SHOPEASY_ACK_DELAY_SECONDS: "0"

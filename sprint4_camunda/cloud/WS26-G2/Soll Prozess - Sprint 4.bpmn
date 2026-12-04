@@ -1,0 +1,1271 @@
+<?xml version='1.0' encoding='utf-8'?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:modeler="http://camunda.org/schema/modeler/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:zeebe="http://camunda.org/schema/zeebe/1.0" id="Definitions_Soll" targetNamespace="urn:shopeasy:sprint1:soll" exporter="Camunda Web Modeler" exporterVersion="4c2418b" modeler:executionPlatform="Camunda Cloud" modeler:executionPlatformVersion="8.10.0">
+  <bpmn:process id="WS26_G2_DVG_Soll_Sprint4" name="ShopEasy · Soll-Prozess Sprint 4" isExecutable="true">
+    <bpmn:documentation>Sprint 4 · Retourenabwicklung. Camunda 8 orchestriert menschliche Aufgaben und Sprint-2-REST/gRPC. Statusänderungen werden mit RabbitMQ veröffentlicht. Technische Fehler erzeugen nach drei Versuchen einen Incident. Das Monatsreporting ist ein separater fachlicher Ausblick.</bpmn:documentation>
+    <bpmn:laneSet id="Process_Soll_Lanes">
+      <bpmn:lane id="Soll_Lane_2" name="Buchhaltung">
+        <bpmn:flowNodeRef>Soll_Refund</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Soll_Lane_1" name="Lager / Logistik">
+        <bpmn:flowNodeRef>Soll_Book</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Soll_GoodsMerge</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Soll_Transport</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Soll_Warehouse</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Soll_Disposition</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Soll_Lane_0" name="Kundenservice / Retourenmanagement">
+        <bpmn:flowNodeRef>Soll_Web</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Soll_Market</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Soll_Mail</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Soll_Merge</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Soll_Accepted</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Soll_Notify</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Soll_Record</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Soll_End</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Soll_EmailAI</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Soll_Intake</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Soll_Decision</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Soll_Web" name="Webshop-Meldung">
+      <bpmn:extensionElements>
+        <zeebe:ioMapping>
+          <zeebe:output source="= &quot;WEBSHOP&quot;" target="channel" />
+          <zeebe:output source="= external_return_id" target="external_return_id" />
+          <zeebe:output source="= order_id" target="order_id" />
+          <zeebe:output source="= sku" target="sku" />
+          <zeebe:output source="= quantity" target="quantity" />
+          <zeebe:output source="= reason" target="reason" />
+        </zeebe:ioMapping>
+      </bpmn:extensionElements>
+      <bpmn:outgoing>Soll_Flow_Web</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="EventDef_Soll_Web" messageRef="Message_Soll_Web" />
+    </bpmn:startEvent>
+    <bpmn:startEvent id="Soll_Market" name="Meldung vom REST-Service">
+      <bpmn:extensionElements>
+        <zeebe:ioMapping>
+          <zeebe:output source="= &quot;REST&quot;" target="channel" />
+          <zeebe:output source="= return_id" target="return_id" />
+        </zeebe:ioMapping>
+      </bpmn:extensionElements>
+      <bpmn:outgoing>Soll_Flow_Market</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="EventDef_Soll_Market" messageRef="Message_Soll_Market" />
+    </bpmn:startEvent>
+    <bpmn:startEvent id="Soll_Mail" name="Retourenmail eingegangen">
+      <bpmn:extensionElements>
+        <zeebe:formDefinition formId="WS26_G2_DVG_S4_Mailstart" bindingType="deployment" />
+      </bpmn:extensionElements>
+      <bpmn:outgoing>Soll_Flow_Mail</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="Soll_Merge" name="">
+      <bpmn:incoming>Soll_Flow_Web</bpmn:incoming>
+      <bpmn:incoming>Soll_Flow_Market</bpmn:incoming>
+      <bpmn:incoming>Soll_EmailAI_Merge</bpmn:incoming>
+      <bpmn:outgoing>Soll_Flow_Merge_Intake</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:subProcess id="Soll_Intake" name="Anmeldung bearbeiten&#10;und Label bereitstellen">
+      <bpmn:incoming>Soll_Flow_Merge_Intake</bpmn:incoming>
+      <bpmn:outgoing>Soll_Flow_Intake_Transport</bpmn:outgoing>
+      <bpmn:laneSet id="Soll_Intake_Lanes">
+        <bpmn:lane id="Soll_Intake_Lane" name="Kundenservice / Retourenmanagement">
+          <bpmn:flowNodeRef>Soll_Intake_Start</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Intake_Step1</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Intake_Step2</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Intake_Step3</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Intake_Step4</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Intake_End</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_DataClear</bpmn:flowNodeRef>
+        </bpmn:lane>
+      </bpmn:laneSet>
+      <bpmn:startEvent id="Soll_Intake_Start" name="Teilprozess&#10;startet">
+        <bpmn:outgoing>Soll_Intake_Step1_In</bpmn:outgoing>
+      </bpmn:startEvent>
+      <bpmn:scriptTask id="Soll_Intake_Step1" name="Eingangskanal vereinheitlichen">
+        <bpmn:extensionElements>
+          <zeebe:script expression="= if channel = &quot;REST&quot; then &quot;REST&quot; else if channel = &quot;WEBSHOP&quot; then &quot;WEBSHOP&quot; else &quot;MAIL&quot;" resultVariable="channel" />
+        </bpmn:extensionElements>
+        <bpmn:incoming>Soll_Intake_Step1_In</bpmn:incoming>
+        <bpmn:outgoing>Soll_Intake_Step2_In</bpmn:outgoing>
+      </bpmn:scriptTask>
+      <bpmn:sequenceFlow id="Soll_Intake_Step1_In" sourceRef="Soll_Intake_Start" targetRef="Soll_Intake_Step1" />
+      <bpmn:serviceTask id="Soll_Intake_Step2" name="Meldedaten und Dubletten per REST prüfen">
+        <bpmn:extensionElements>
+          <zeebe:taskDefinition type="ws26-g2-shopeasy-soll-s4" retries="3" />
+          <zeebe:taskHeaders>
+            <zeebe:header key="operation" value="intake" />
+          </zeebe:taskHeaders>
+        </bpmn:extensionElements>
+        <bpmn:incoming>Soll_Intake_Step2_In</bpmn:incoming>
+        <bpmn:incoming>Soll_RecheckData</bpmn:incoming>
+        <bpmn:outgoing>Soll_CheckData</bpmn:outgoing>
+      </bpmn:serviceTask>
+      <bpmn:sequenceFlow id="Soll_Intake_Step2_In" sourceRef="Soll_Intake_Step1" targetRef="Soll_Intake_Step2" />
+      <bpmn:userTask id="Soll_Intake_Step3" name="Meldedaten klären und korrigieren">
+        <bpmn:extensionElements>
+          <zeebe:userTask />
+          <zeebe:formDefinition formId="WS26_G2_DVG_S4_Klaerung" bindingType="deployment" />
+        </bpmn:extensionElements>
+        <bpmn:incoming>Soll_DataClearNo</bpmn:incoming>
+        <bpmn:outgoing>Soll_RecheckData</bpmn:outgoing>
+      </bpmn:userTask>
+      <bpmn:userTask id="Soll_Intake_Step4" name="Retourenlabel bereitstellen">
+        <bpmn:extensionElements>
+          <zeebe:userTask />
+          <zeebe:formDefinition formId="WS26_G2_DVG_S4_Label" bindingType="deployment" />
+        </bpmn:extensionElements>
+        <bpmn:incoming>Soll_DataClearYes</bpmn:incoming>
+        <bpmn:outgoing>Soll_Intake_Finish</bpmn:outgoing>
+      </bpmn:userTask>
+      <bpmn:endEvent id="Soll_Intake_End" name="Teilprozess&#10;beendet">
+        <bpmn:incoming>Soll_Intake_Finish</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:sequenceFlow id="Soll_Intake_Finish" sourceRef="Soll_Intake_Step4" targetRef="Soll_Intake_End" />
+      <bpmn:exclusiveGateway id="Soll_DataClear" name="Angaben klar und&#10;vollständig?" default="Soll_DataClearNo">
+        <bpmn:incoming>Soll_CheckData</bpmn:incoming>
+        <bpmn:outgoing>Soll_DataClearYes</bpmn:outgoing>
+        <bpmn:outgoing>Soll_DataClearNo</bpmn:outgoing>
+      </bpmn:exclusiveGateway>
+      <bpmn:sequenceFlow id="Soll_CheckData" sourceRef="Soll_Intake_Step2" targetRef="Soll_DataClear" />
+      <bpmn:sequenceFlow id="Soll_DataClearYes" name="Ja" sourceRef="Soll_DataClear" targetRef="Soll_Intake_Step4">
+        <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= dataClear = true</bpmn:conditionExpression>
+      </bpmn:sequenceFlow>
+      <bpmn:sequenceFlow id="Soll_DataClearNo" name="Nein" sourceRef="Soll_DataClear" targetRef="Soll_Intake_Step3" />
+      <bpmn:sequenceFlow id="Soll_RecheckData" name="Erneut prüfen" sourceRef="Soll_Intake_Step3" targetRef="Soll_Intake_Step2" />
+      <bpmn:textAnnotation id="Soll_Intake_Note">
+        <bpmn:text>REST prüft Pflichtdaten und Dubletten. Korrigierbare fachliche Fehler führen zur Klärung, technische Fehler zu Wiederholungen und Incident.</bpmn:text>
+      </bpmn:textAnnotation>
+    </bpmn:subProcess>
+    <bpmn:subProcess id="Soll_Transport" name="Rücksendung verfolgen">
+      <bpmn:incoming>Soll_Flow_Intake_Transport</bpmn:incoming>
+      <bpmn:outgoing>Soll_Flow_Transport_Warehouse</bpmn:outgoing>
+      <bpmn:laneSet id="Soll_Transport_Lanes">
+        <bpmn:lane id="Soll_Transport_Lane" name="Logistik / Retourenmanagement">
+          <bpmn:flowNodeRef>Soll_Transport_Start</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Transport_Step1</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Transport_Step2</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Transport_End</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Arrived</bpmn:flowNodeRef>
+        </bpmn:lane>
+      </bpmn:laneSet>
+      <bpmn:startEvent id="Soll_Transport_Start" name="Teilprozess&#10;startet">
+        <bpmn:outgoing>Soll_Transport_Step1_In</bpmn:outgoing>
+      </bpmn:startEvent>
+      <bpmn:userTask id="Soll_Transport_Step1" name="Sendungsmeldung erfassen">
+        <bpmn:extensionElements>
+          <zeebe:userTask />
+          <zeebe:formDefinition formId="WS26_G2_DVG_S4_Transport" bindingType="deployment" />
+        </bpmn:extensionElements>
+        <bpmn:incoming>Soll_Transport_Step1_In</bpmn:incoming>
+        <bpmn:incoming>Soll_NextTracking</bpmn:incoming>
+        <bpmn:outgoing>Soll_Transport_Step2_In</bpmn:outgoing>
+      </bpmn:userTask>
+      <bpmn:sequenceFlow id="Soll_Transport_Step1_In" sourceRef="Soll_Transport_Start" targetRef="Soll_Transport_Step1" />
+      <bpmn:scriptTask id="Soll_Transport_Step2" name="Sendungsstand in der Fallakte speichern">
+        <bpmn:extensionElements>
+          <zeebe:script expression="= { status: shipmentStatus, erfasst: now() }" resultVariable="trackingEntry" />
+        </bpmn:extensionElements>
+        <bpmn:incoming>Soll_Transport_Step2_In</bpmn:incoming>
+        <bpmn:outgoing>Soll_CheckArrival</bpmn:outgoing>
+      </bpmn:scriptTask>
+      <bpmn:sequenceFlow id="Soll_Transport_Step2_In" sourceRef="Soll_Transport_Step1" targetRef="Soll_Transport_Step2" />
+      <bpmn:endEvent id="Soll_Transport_End" name="Teilprozess&#10;beendet">
+        <bpmn:incoming>Soll_Transport_Finish</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:sequenceFlow id="Soll_Transport_Finish" name="Ja" sourceRef="Soll_Arrived" targetRef="Soll_Transport_End">
+        <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= shipmentStatus = "ARRIVED"</bpmn:conditionExpression>
+      </bpmn:sequenceFlow>
+      <bpmn:exclusiveGateway id="Soll_Arrived" name="Ware eingetroffen?" default="Soll_NextTracking">
+        <bpmn:incoming>Soll_CheckArrival</bpmn:incoming>
+        <bpmn:outgoing>Soll_Transport_Finish</bpmn:outgoing>
+        <bpmn:outgoing>Soll_NextTracking</bpmn:outgoing>
+      </bpmn:exclusiveGateway>
+      <bpmn:sequenceFlow id="Soll_CheckArrival" sourceRef="Soll_Transport_Step2" targetRef="Soll_Arrived" />
+      <bpmn:sequenceFlow id="Soll_NextTracking" name="Nein" sourceRef="Soll_Arrived" targetRef="Soll_Transport_Step1" />
+      <bpmn:textAnnotation id="Soll_Transport_Note">
+        <bpmn:text>Logistik erfasst eine Sendungsmeldung. Bei einem Zwischenstand wartet der Prozess auf die nächste Meldung.</bpmn:text>
+      </bpmn:textAnnotation>
+    </bpmn:subProcess>
+    <bpmn:subProcess id="Soll_Warehouse" name="Wareneingang und&#10;Zustand erfassen">
+      <bpmn:incoming>Soll_Flow_Transport_Warehouse</bpmn:incoming>
+      <bpmn:outgoing>Soll_Flow_Warehouse_Decision</bpmn:outgoing>
+      <bpmn:laneSet id="Soll_Warehouse_Lanes">
+        <bpmn:lane id="Soll_Warehouse_Lane" name="Lager / Warenprüfung">
+          <bpmn:flowNodeRef>Soll_Warehouse_Start</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Warehouse_Step1</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Warehouse_Step2</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Warehouse_Step3</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Warehouse_Step4</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Warehouse_End</bpmn:flowNodeRef>
+        </bpmn:lane>
+      </bpmn:laneSet>
+      <bpmn:startEvent id="Soll_Warehouse_Start" name="Teilprozess&#10;startet">
+        <bpmn:outgoing>Soll_Warehouse_Step1_In</bpmn:outgoing>
+      </bpmn:startEvent>
+      <bpmn:userTask id="Soll_Warehouse_Step1" name="Wareneingang im Lager bestätigen">
+        <bpmn:extensionElements>
+          <zeebe:userTask />
+        </bpmn:extensionElements>
+        <bpmn:incoming>Soll_Warehouse_Step1_In</bpmn:incoming>
+        <bpmn:outgoing>Soll_Warehouse_Step2_In</bpmn:outgoing>
+      </bpmn:userTask>
+      <bpmn:sequenceFlow id="Soll_Warehouse_Step1_In" sourceRef="Soll_Warehouse_Start" targetRef="Soll_Warehouse_Step1" />
+      <bpmn:userTask id="Soll_Warehouse_Step2" name="Ware physisch prüfen">
+        <bpmn:extensionElements>
+          <zeebe:userTask />
+        </bpmn:extensionElements>
+        <bpmn:incoming>Soll_Warehouse_Step2_In</bpmn:incoming>
+        <bpmn:outgoing>Soll_Warehouse_Step3_In</bpmn:outgoing>
+      </bpmn:userTask>
+      <bpmn:sequenceFlow id="Soll_Warehouse_Step2_In" sourceRef="Soll_Warehouse_Step1" targetRef="Soll_Warehouse_Step2" />
+      <bpmn:userTask id="Soll_Warehouse_Step3" name="Zustand und Prüfmerkmale erfassen">
+        <bpmn:extensionElements>
+          <zeebe:userTask />
+          <zeebe:formDefinition formId="WS26_G2_DVG_S4_Wareneingang" bindingType="deployment" />
+        </bpmn:extensionElements>
+        <bpmn:incoming>Soll_Warehouse_Step3_In</bpmn:incoming>
+        <bpmn:outgoing>Soll_Warehouse_Step4_In</bpmn:outgoing>
+      </bpmn:userTask>
+      <bpmn:sequenceFlow id="Soll_Warehouse_Step3_In" sourceRef="Soll_Warehouse_Step2" targetRef="Soll_Warehouse_Step3" />
+      <bpmn:serviceTask id="Soll_Warehouse_Step4" name="Wareneingang über REST melden">
+        <bpmn:extensionElements>
+          <zeebe:taskDefinition type="ws26-g2-shopeasy-soll-s4" retries="3" />
+          <zeebe:taskHeaders>
+            <zeebe:header key="operation" value="receive" />
+          </zeebe:taskHeaders>
+        </bpmn:extensionElements>
+        <bpmn:incoming>Soll_Warehouse_Step4_In</bpmn:incoming>
+        <bpmn:outgoing>Soll_Warehouse_Finish</bpmn:outgoing>
+      </bpmn:serviceTask>
+      <bpmn:sequenceFlow id="Soll_Warehouse_Step4_In" sourceRef="Soll_Warehouse_Step3" targetRef="Soll_Warehouse_Step4" />
+      <bpmn:endEvent id="Soll_Warehouse_End" name="Teilprozess&#10;beendet">
+        <bpmn:incoming>Soll_Warehouse_Finish</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:sequenceFlow id="Soll_Warehouse_Finish" sourceRef="Soll_Warehouse_Step4" targetRef="Soll_Warehouse_End" />
+      <bpmn:textAnnotation id="Soll_Warehouse_Note">
+        <bpmn:text>Lager bestätigt die physische Prüfung und erfasst Merkmale. REST speichert RECEIVED und veröffentlicht eine Statusmeldung über RabbitMQ.</bpmn:text>
+      </bpmn:textAnnotation>
+    </bpmn:subProcess>
+    <bpmn:subProcess id="Soll_Decision" name="Retoure beurteilen&#10;und Grenzfälle klären">
+      <bpmn:incoming>Soll_Flow_Warehouse_Decision</bpmn:incoming>
+      <bpmn:outgoing>Soll_Flow_Decision_Accepted</bpmn:outgoing>
+      <bpmn:laneSet id="Soll_Decision_Lanes">
+        <bpmn:lane id="Soll_Decision_Lane" name="Retourenmanagement / Fachprüfung">
+          <bpmn:flowNodeRef>Soll_Decision_Start</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Decision_Step1</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Decision_Step2</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Borderline</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Escalate</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_DecisionLog</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_DecisionMerge</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Decision_End</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_DecisionLogAll</bpmn:flowNodeRef>
+        </bpmn:lane>
+      </bpmn:laneSet>
+      <bpmn:startEvent id="Soll_Decision_Start" name="Teilprozess&#10;startet">
+        <bpmn:outgoing>Soll_Decision_Step1_In</bpmn:outgoing>
+      </bpmn:startEvent>
+      <bpmn:serviceTask id="Soll_Decision_Step1" name="Zustand mit Sprint-2-Prüfdienst bewerten">
+        <bpmn:extensionElements>
+          <zeebe:taskDefinition type="ws26-g2-shopeasy-soll-s4" retries="3" />
+          <zeebe:taskHeaders>
+            <zeebe:header key="operation" value="inspect" />
+          </zeebe:taskHeaders>
+        </bpmn:extensionElements>
+        <bpmn:incoming>Soll_Decision_Step1_In</bpmn:incoming>
+        <bpmn:outgoing>Soll_Decision_Step2_In</bpmn:outgoing>
+      </bpmn:serviceTask>
+      <bpmn:sequenceFlow id="Soll_Decision_Step1_In" sourceRef="Soll_Decision_Start" targetRef="Soll_Decision_Step1" />
+      <bpmn:userTask id="Soll_Decision_Step2" name="Missbrauchshinweise manuell prüfen">
+        <bpmn:extensionElements>
+          <zeebe:userTask />
+          <zeebe:formDefinition formId="WS26_G2_DVG_S4_Hinweis" bindingType="deployment" />
+        </bpmn:extensionElements>
+        <bpmn:incoming>Soll_Decision_Step2_In</bpmn:incoming>
+        <bpmn:outgoing>Soll_ToBorderline</bpmn:outgoing>
+      </bpmn:userTask>
+      <bpmn:sequenceFlow id="Soll_Decision_Step2_In" sourceRef="Soll_Decision_Step1" targetRef="Soll_Decision_Step2" />
+      <bpmn:exclusiveGateway id="Soll_Borderline" name="Grenzfall / Hinweis?" default="Soll_BorderlineNo">
+        <bpmn:incoming>Soll_ToBorderline</bpmn:incoming>
+        <bpmn:outgoing>Soll_BorderlineYes</bpmn:outgoing>
+        <bpmn:outgoing>Soll_BorderlineNo</bpmn:outgoing>
+      </bpmn:exclusiveGateway>
+      <bpmn:userTask id="Soll_Escalate" name="Grenzfall prüfen und entscheiden">
+        <bpmn:extensionElements>
+          <zeebe:userTask />
+          <zeebe:formDefinition formId="WS26_G2_DVG_S4_Pruefung" bindingType="deployment" />
+        </bpmn:extensionElements>
+        <bpmn:incoming>Soll_BorderlineYes</bpmn:incoming>
+        <bpmn:outgoing>Soll_EscalateLog</bpmn:outgoing>
+      </bpmn:userTask>
+      <bpmn:scriptTask id="Soll_DecisionLog" name="Manuelle Entscheidung protokollieren">
+        <bpmn:extensionElements>
+          <zeebe:script expression="= manualDecision" resultVariable="decision" />
+        </bpmn:extensionElements>
+        <bpmn:incoming>Soll_EscalateLog</bpmn:incoming>
+        <bpmn:outgoing>Soll_LogMerge</bpmn:outgoing>
+      </bpmn:scriptTask>
+      <bpmn:exclusiveGateway id="Soll_DecisionMerge" name="">
+        <bpmn:incoming>Soll_LogMerge</bpmn:incoming>
+        <bpmn:incoming>Soll_LogAllMerge</bpmn:incoming>
+        <bpmn:outgoing>Soll_DecisionEnd</bpmn:outgoing>
+      </bpmn:exclusiveGateway>
+      <bpmn:endEvent id="Soll_Decision_End" name="Entscheidung&#10;liegt vor">
+        <bpmn:incoming>Soll_DecisionEnd</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:sequenceFlow id="Soll_ToBorderline" sourceRef="Soll_Decision_Step2" targetRef="Soll_Borderline" />
+      <bpmn:sequenceFlow id="Soll_BorderlineYes" name="Ja" sourceRef="Soll_Borderline" targetRef="Soll_Escalate">
+        <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= decision = "MANUAL_REVIEW" or riskAssessment = "REVIEW"</bpmn:conditionExpression>
+      </bpmn:sequenceFlow>
+      <bpmn:sequenceFlow id="Soll_BorderlineNo" name="Nein" sourceRef="Soll_Borderline" targetRef="Soll_DecisionLogAll" />
+      <bpmn:sequenceFlow id="Soll_EscalateLog" sourceRef="Soll_Escalate" targetRef="Soll_DecisionLog" />
+      <bpmn:sequenceFlow id="Soll_LogMerge" sourceRef="Soll_DecisionLog" targetRef="Soll_DecisionMerge" />
+      <bpmn:sequenceFlow id="Soll_DecisionEnd" sourceRef="Soll_DecisionMerge" targetRef="Soll_Decision_End" />
+      <bpmn:scriptTask id="Soll_DecisionLogAll" name="Regelentscheidung protokollieren">
+        <bpmn:extensionElements>
+          <zeebe:script expression="= { ergebnis: decision, grund: decisionReason, zeit: now() }" resultVariable="decisionLog" />
+        </bpmn:extensionElements>
+        <bpmn:incoming>Soll_BorderlineNo</bpmn:incoming>
+        <bpmn:outgoing>Soll_LogAllMerge</bpmn:outgoing>
+      </bpmn:scriptTask>
+      <bpmn:sequenceFlow id="Soll_LogAllMerge" sourceRef="Soll_DecisionLogAll" targetRef="Soll_DecisionMerge" />
+      <bpmn:textAnnotation id="Soll_Decision_Note">
+        <bpmn:text>gRPC liefert die Empfehlung. REST speichert INSPECTED. Bei Prüfbedarf oder einem menschlich erkannten Hinweis entscheidet der Kundenservice.</bpmn:text>
+      </bpmn:textAnnotation>
+    </bpmn:subProcess>
+    <bpmn:exclusiveGateway id="Soll_Accepted" name="Annahme?" default="Soll_Flow_Rejected">
+      <bpmn:documentation>Annahme oder Ablehnung gemäß Entscheidung. Die konkrete Regel ist offen. Neuwertig, beschädigt und getragen werden nicht ohne fachliche Grundlage fest auf Annahme/Ablehnung abgebildet.</bpmn:documentation>
+      <bpmn:incoming>Soll_Flow_Decision_Accepted</bpmn:incoming>
+      <bpmn:outgoing>Soll_Flow_Accepted</bpmn:outgoing>
+      <bpmn:outgoing>Soll_Flow_Rejected</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Soll_Book" name="Bestand manuell im ERP buchen">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:formDefinition formId="WS26_G2_DVG_S4_ERP" bindingType="deployment" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Soll_Flow_Accepted</bpmn:incoming>
+      <bpmn:outgoing>Soll_Flow_Book_Merge</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:subProcess id="Soll_Disposition" name="Alternative&#10;Warenbehandlung">
+      <bpmn:incoming>Soll_Flow_Rejected</bpmn:incoming>
+      <bpmn:outgoing>Soll_Flow_Dispose_Merge</bpmn:outgoing>
+      <bpmn:laneSet id="Soll_Disposition_Lanes">
+        <bpmn:lane id="Soll_Disposition_Lane" name="Lager / Logistik">
+          <bpmn:flowNodeRef>Soll_Disposition_Start</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Disposition_Choice</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Disposition_Merge</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Disposition_End</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Disposition_Option1</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Disposition_Option3</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Disposition_Auswahl</bpmn:flowNodeRef>
+        </bpmn:lane>
+      </bpmn:laneSet>
+      <bpmn:startEvent id="Soll_Disposition_Start" name="Teilprozess&#10;startet">
+        <bpmn:outgoing>Soll_Disposition_Enter</bpmn:outgoing>
+      </bpmn:startEvent>
+      <bpmn:exclusiveGateway id="Soll_Disposition_Choice" name="Warenbehandlung?">
+        <bpmn:documentation>A1: Auswahlkriterien für Rückversand, Entsorgung und Spende fehlen. Diese drei belegten Alternativen werden gezeigt; keine Zustandsregel wird erfunden. Soll S12: Auswahl menschlich bestätigen und im WMS/Fall dokumentieren.</bpmn:documentation>
+        <bpmn:incoming>Soll_Disposition_Auswahl_Weiter</bpmn:incoming>
+        <bpmn:outgoing>Soll_Disposition_Option1_In</bpmn:outgoing>
+        <bpmn:outgoing>Soll_Disposition_Option3_In</bpmn:outgoing>
+      </bpmn:exclusiveGateway>
+      <bpmn:exclusiveGateway id="Soll_Disposition_Merge" name="">
+        <bpmn:incoming>Soll_Disposition_Option1_Out</bpmn:incoming>
+        <bpmn:incoming>Soll_Disposition_Option3_Out</bpmn:incoming>
+        <bpmn:outgoing>Soll_Disposition_Finish</bpmn:outgoing>
+      </bpmn:exclusiveGateway>
+      <bpmn:endEvent id="Soll_Disposition_End" name="Teilprozess&#10;beendet">
+        <bpmn:incoming>Soll_Disposition_Finish</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:sequenceFlow id="Soll_Disposition_Enter" sourceRef="Soll_Disposition_Start" targetRef="Soll_Disposition_Auswahl" />
+      <bpmn:userTask id="Soll_Disposition_Option1" name="Rückversand durchführen und bestätigen">
+        <bpmn:extensionElements>
+          <zeebe:userTask />
+        </bpmn:extensionElements>
+        <bpmn:incoming>Soll_Disposition_Option1_In</bpmn:incoming>
+        <bpmn:outgoing>Soll_Disposition_Option1_Out</bpmn:outgoing>
+      </bpmn:userTask>
+      <bpmn:sequenceFlow id="Soll_Disposition_Option1_In" name="Rückversand" sourceRef="Soll_Disposition_Choice" targetRef="Soll_Disposition_Option1">
+        <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= disposition = "RETURN"</bpmn:conditionExpression>
+      </bpmn:sequenceFlow>
+      <bpmn:sequenceFlow id="Soll_Disposition_Option1_Out" sourceRef="Soll_Disposition_Option1" targetRef="Soll_Disposition_Merge" />
+      <bpmn:userTask id="Soll_Disposition_Option3" name="Entsorgung oder Spende bestätigen">
+        <bpmn:extensionElements>
+          <zeebe:userTask />
+        </bpmn:extensionElements>
+        <bpmn:incoming>Soll_Disposition_Option3_In</bpmn:incoming>
+        <bpmn:outgoing>Soll_Disposition_Option3_Out</bpmn:outgoing>
+      </bpmn:userTask>
+      <bpmn:sequenceFlow id="Soll_Disposition_Option3_In" name="Entsorgung/Spende" sourceRef="Soll_Disposition_Choice" targetRef="Soll_Disposition_Option3">
+        <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= disposition = "DONATE" or disposition = "DISPOSE"</bpmn:conditionExpression>
+      </bpmn:sequenceFlow>
+      <bpmn:sequenceFlow id="Soll_Disposition_Option3_Out" sourceRef="Soll_Disposition_Option3" targetRef="Soll_Disposition_Merge" />
+      <bpmn:sequenceFlow id="Soll_Disposition_Finish" sourceRef="Soll_Disposition_Merge" targetRef="Soll_Disposition_End" />
+      <bpmn:userTask id="Soll_Disposition_Auswahl" name="Warenbehandlung auswählen">
+        <bpmn:extensionElements>
+          <zeebe:userTask />
+          <zeebe:formDefinition formId="WS26_G2_DVG_S4_Verwertungswahl" bindingType="deployment" />
+        </bpmn:extensionElements>
+        <bpmn:incoming>Soll_Disposition_Enter</bpmn:incoming>
+        <bpmn:outgoing>Soll_Disposition_Auswahl_Weiter</bpmn:outgoing>
+      </bpmn:userTask>
+      <bpmn:sequenceFlow id="Soll_Disposition_Auswahl_Weiter" sourceRef="Soll_Disposition_Auswahl" targetRef="Soll_Disposition_Choice" />
+      <bpmn:textAnnotation id="Soll_Disposition_Note">
+        <bpmn:text>Die Logistik wählt Rückversand, Spende oder Entsorgung und bestätigt die Durchführung im Übungsfall.</bpmn:text>
+      </bpmn:textAnnotation>
+    </bpmn:subProcess>
+    <bpmn:exclusiveGateway id="Soll_GoodsMerge" name="">
+      <bpmn:incoming>Soll_Flow_Book_Merge</bpmn:incoming>
+      <bpmn:incoming>Soll_Flow_Dispose_Merge</bpmn:incoming>
+      <bpmn:outgoing>Soll_Flow_ToRefund</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:subProcess id="Soll_Refund" name="Erstattung klären&#10;und durchführen">
+      <bpmn:incoming>Soll_Flow_ToRefund</bpmn:incoming>
+      <bpmn:outgoing>Soll_Flow_Refund_Notify</bpmn:outgoing>
+      <bpmn:laneSet id="Soll_Refund_Lanes">
+        <bpmn:lane id="Soll_Refund_Lane" name="Buchhaltung">
+          <bpmn:flowNodeRef>Soll_Refund_Start</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Refund_Choice</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Refund_Merge</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Refund_End</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Refund_Option3</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Refund_Option2</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Refund_Option1</bpmn:flowNodeRef>
+          <bpmn:flowNodeRef>Soll_Refund_Auswahl</bpmn:flowNodeRef>
+        </bpmn:lane>
+      </bpmn:laneSet>
+      <bpmn:startEvent id="Soll_Refund_Start" name="Teilprozess&#10;startet">
+        <bpmn:outgoing>Soll_Refund_Enter</bpmn:outgoing>
+      </bpmn:startEvent>
+      <bpmn:exclusiveGateway id="Soll_Refund_Choice" name="Erstattungsweg?">
+        <bpmn:documentation>A1: Anspruch und Wahl zwischen Zahlung, Gutschein oder keiner Erstattung sind fachlich zu klären. Keine automatische Kopplung an Warenzustand oder Verwertung. Ist: Buchhaltung führt Erstattung manuell aus. Soll: bestätigte Systemausführung mit menschlicher Fehlerklärung.</bpmn:documentation>
+        <bpmn:incoming>Soll_Refund_Auswahl_Weiter</bpmn:incoming>
+        <bpmn:outgoing>Soll_Refund_Option1_In</bpmn:outgoing>
+        <bpmn:outgoing>Soll_Refund_Option2_In</bpmn:outgoing>
+        <bpmn:outgoing>Soll_Refund_Option3_In</bpmn:outgoing>
+      </bpmn:exclusiveGateway>
+      <bpmn:exclusiveGateway id="Soll_Refund_Merge" name="">
+        <bpmn:incoming>Soll_Refund_Option1_Out</bpmn:incoming>
+        <bpmn:incoming>Soll_Refund_Option2_Out</bpmn:incoming>
+        <bpmn:incoming>Soll_Refund_Option3_Out</bpmn:incoming>
+        <bpmn:outgoing>Soll_Refund_Finish</bpmn:outgoing>
+      </bpmn:exclusiveGateway>
+      <bpmn:endEvent id="Soll_Refund_End" name="Teilprozess&#10;beendet">
+        <bpmn:incoming>Soll_Refund_Finish</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:sequenceFlow id="Soll_Refund_Enter" sourceRef="Soll_Refund_Start" targetRef="Soll_Refund_Auswahl" />
+      <bpmn:sequenceFlow id="Soll_Refund_Option1_In" name="Geldzahlung" sourceRef="Soll_Refund_Choice" targetRef="Soll_Refund_Option1">
+        <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= refund = "PAYMENT"</bpmn:conditionExpression>
+      </bpmn:sequenceFlow>
+      <bpmn:sequenceFlow id="Soll_Refund_Option1_Out" sourceRef="Soll_Refund_Option1" targetRef="Soll_Refund_Merge" />
+      <bpmn:sequenceFlow id="Soll_Refund_Option2_In" name="Gutschein" sourceRef="Soll_Refund_Choice" targetRef="Soll_Refund_Option2">
+        <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= refund = "VOUCHER"</bpmn:conditionExpression>
+      </bpmn:sequenceFlow>
+      <bpmn:sequenceFlow id="Soll_Refund_Option2_Out" sourceRef="Soll_Refund_Option2" targetRef="Soll_Refund_Merge" />
+      <bpmn:sequenceFlow id="Soll_Refund_Option3_In" name="Keine Erstattung (A1)" sourceRef="Soll_Refund_Choice" targetRef="Soll_Refund_Option3">
+        <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= refund = "NONE"</bpmn:conditionExpression>
+      </bpmn:sequenceFlow>
+      <bpmn:sequenceFlow id="Soll_Refund_Option3_Out" sourceRef="Soll_Refund_Option3" targetRef="Soll_Refund_Merge" />
+      <bpmn:sequenceFlow id="Soll_Refund_Finish" sourceRef="Soll_Refund_Merge" targetRef="Soll_Refund_End" />
+      <bpmn:userTask id="Soll_Refund_Option3" name="Nicht-Erstattung begründen">
+        <bpmn:extensionElements>
+          <zeebe:userTask />
+          <zeebe:formDefinition formId="WS26_G2_DVG_S4_Erstattungsbeleg" bindingType="deployment" />
+        </bpmn:extensionElements>
+        <bpmn:incoming>Soll_Refund_Option3_In</bpmn:incoming>
+        <bpmn:outgoing>Soll_Refund_Option3_Out</bpmn:outgoing>
+      </bpmn:userTask>
+      <bpmn:userTask id="Soll_Refund_Option2" name="Gutschein im Übungsfall dokumentieren">
+        <bpmn:extensionElements>
+          <zeebe:userTask />
+          <zeebe:formDefinition formId="WS26_G2_DVG_S4_Erstattungsbeleg" bindingType="deployment" />
+        </bpmn:extensionElements>
+        <bpmn:incoming>Soll_Refund_Option2_In</bpmn:incoming>
+        <bpmn:outgoing>Soll_Refund_Option2_Out</bpmn:outgoing>
+      </bpmn:userTask>
+      <bpmn:userTask id="Soll_Refund_Option1" name="Zahlung im Übungsfall dokumentieren">
+        <bpmn:extensionElements>
+          <zeebe:userTask />
+          <zeebe:formDefinition formId="WS26_G2_DVG_S4_Erstattungsbeleg" bindingType="deployment" />
+        </bpmn:extensionElements>
+        <bpmn:incoming>Soll_Refund_Option1_In</bpmn:incoming>
+        <bpmn:outgoing>Soll_Refund_Option1_Out</bpmn:outgoing>
+      </bpmn:userTask>
+      <bpmn:userTask id="Soll_Refund_Auswahl" name="Erstattungsweg festlegen">
+        <bpmn:extensionElements>
+          <zeebe:userTask />
+          <zeebe:formDefinition formId="WS26_G2_DVG_S4_Erstattungswahl" bindingType="deployment" />
+        </bpmn:extensionElements>
+        <bpmn:incoming>Soll_Refund_Enter</bpmn:incoming>
+        <bpmn:outgoing>Soll_Refund_Auswahl_Weiter</bpmn:outgoing>
+      </bpmn:userTask>
+      <bpmn:sequenceFlow id="Soll_Refund_Auswahl_Weiter" sourceRef="Soll_Refund_Auswahl" targetRef="Soll_Refund_Choice" />
+      <bpmn:textAnnotation id="Soll_Refund_Note">
+        <bpmn:text>Die Buchhaltung wählt den Erstattungsweg und erfasst den Beleg oder die Begründung im Übungsfall.</bpmn:text>
+      </bpmn:textAnnotation>
+    </bpmn:subProcess>
+    <bpmn:userTask id="Soll_Notify" name="Kundeninformation dokumentieren">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:formDefinition formId="WS26_G2_DVG_S4_Mitteilung" bindingType="deployment" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Soll_Flow_Refund_Notify</bpmn:incoming>
+      <bpmn:outgoing>Soll_Flow_Notify_Record</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:scriptTask id="Soll_Record" name="Abschlussdaten in der Fallakte speichern">
+      <bpmn:extensionElements>
+        <zeebe:script expression="= { retoure: return_id, entscheidung: decision, erstattung: refund, zeit: now() }" resultVariable="abschluss" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Soll_Flow_Notify_Record</bpmn:incoming>
+      <bpmn:outgoing>Soll_Flow_Record_End</bpmn:outgoing>
+    </bpmn:scriptTask>
+    <bpmn:endEvent id="Soll_End" name="Retourenfall&#10;abgeschlossen">
+      <bpmn:incoming>Soll_Flow_Record_End</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="Soll_EmailAI" name="Retourenmail manuell erfassen">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:formDefinition formId="WS26_G2_DVG_S4_Mail" bindingType="deployment" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Soll_Flow_Mail</bpmn:incoming>
+      <bpmn:outgoing>Soll_EmailAI_Merge</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="Soll_Flow_Web" sourceRef="Soll_Web" targetRef="Soll_Merge" />
+    <bpmn:sequenceFlow id="Soll_Flow_Market" sourceRef="Soll_Market" targetRef="Soll_Merge" />
+    <bpmn:sequenceFlow id="Soll_Flow_Mail" sourceRef="Soll_Mail" targetRef="Soll_EmailAI" />
+    <bpmn:sequenceFlow id="Soll_EmailAI_Merge" sourceRef="Soll_EmailAI" targetRef="Soll_Merge" />
+    <bpmn:sequenceFlow id="Soll_Flow_Merge_Intake" sourceRef="Soll_Merge" targetRef="Soll_Intake" />
+    <bpmn:sequenceFlow id="Soll_Flow_Intake_Transport" sourceRef="Soll_Intake" targetRef="Soll_Transport" />
+    <bpmn:sequenceFlow id="Soll_Flow_Transport_Warehouse" sourceRef="Soll_Transport" targetRef="Soll_Warehouse" />
+    <bpmn:sequenceFlow id="Soll_Flow_Warehouse_Decision" sourceRef="Soll_Warehouse" targetRef="Soll_Decision" />
+    <bpmn:sequenceFlow id="Soll_Flow_Decision_Accepted" sourceRef="Soll_Decision" targetRef="Soll_Accepted" />
+    <bpmn:sequenceFlow id="Soll_Flow_Accepted" name="Ja" sourceRef="Soll_Accepted" targetRef="Soll_Book">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= decision = "ACCEPT"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Soll_Flow_Rejected" name="Nein" sourceRef="Soll_Accepted" targetRef="Soll_Disposition" />
+    <bpmn:sequenceFlow id="Soll_Flow_Book_Merge" sourceRef="Soll_Book" targetRef="Soll_GoodsMerge" />
+    <bpmn:sequenceFlow id="Soll_Flow_Dispose_Merge" sourceRef="Soll_Disposition" targetRef="Soll_GoodsMerge" />
+    <bpmn:sequenceFlow id="Soll_Flow_ToRefund" sourceRef="Soll_GoodsMerge" targetRef="Soll_Refund" />
+    <bpmn:sequenceFlow id="Soll_Flow_Refund_Notify" sourceRef="Soll_Refund" targetRef="Soll_Notify" />
+    <bpmn:sequenceFlow id="Soll_Flow_Notify_Record" sourceRef="Soll_Notify" targetRef="Soll_Record" />
+    <bpmn:sequenceFlow id="Soll_Flow_Record_End" sourceRef="Soll_Record" targetRef="Soll_End" />
+  </bpmn:process>
+  <bpmn:message id="Message_Soll_Web" name="WS26.G2.ShopEasy.Sprint4.Webshop" />
+  <bpmn:message id="Message_Soll_Market" name="WS26.G2.ShopEasy.Sprint4.REST" />
+  <bpmn:process id="Process_Report_Soll" name="Soll: monatliches Reporting" isExecutable="false">
+    <bpmn:documentation>Folie 3, Schritt 10: periodisches Reporting, nicht pro Retourenfall. Monatsbericht zu Retourenquote, Bearbeitungsdauer und Gründen. Soll automatisiert als Konzept; KPI-Katalog hier nur definieren, keine Messwerte oder späteren Sprints bearbeiten.</bpmn:documentation>
+    <bpmn:laneSet id="Process_Report_Soll_Lanes">
+      <bpmn:lane id="Soll_Lane_Report" name="Controlling / Reporting">
+        <bpmn:flowNodeRef>Soll_Month</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Soll_MonthlyReport</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Soll_ReportEnd</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Soll_Month" name="Monatlicher&#10;Berichtstermin">
+      <bpmn:outgoing>Soll_MonthToReport</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="Soll_MonthTimer">
+        <bpmn:timeCycle xsi:type="bpmn:tFormalExpression">R/P1M</bpmn:timeCycle>
+      </bpmn:timerEventDefinition>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="Soll_MonthlyReport" name="Monatsreport automatisch&#10;erstellen (Dashboard / Excel)">
+      <bpmn:documentation>Retourenquote, Bearbeitungsdauer und Retourengründe; im Soll zusätzlich Verlauf und Datenqualität. Nenner, Zeitraum und Datenverfügbarkeit sind im KPI-Katalog definiert beziehungsweise als offene Messkonvention gekennzeichnet.</bpmn:documentation>
+      <bpmn:incoming>Soll_MonthToReport</bpmn:incoming>
+      <bpmn:outgoing>Soll_ReportComplete</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Soll_ReportEnd" name="Monatsreport&#10;verfügbar">
+      <bpmn:incoming>Soll_ReportComplete</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Soll_MonthToReport" sourceRef="Soll_Month" targetRef="Soll_MonthlyReport" />
+    <bpmn:sequenceFlow id="Soll_ReportComplete" sourceRef="Soll_MonthlyReport" targetRef="Soll_ReportEnd" />
+  </bpmn:process>
+  <bpmn:collaboration id="Collaboration_Soll">
+    <bpmn:participant id="Pool_Soll" name="ShopEasy GmbH | Soll-Retourenfall" processRef="WS26_G2_DVG_Soll_Sprint4" />
+    <bpmn:participant id="Pool_Report_Soll" name="ShopEasy | periodisches Reporting" processRef="Process_Report_Soll" />
+    <bpmn:textAnnotation id="Soll_Note_Scope">
+      <bpmn:text>SPRINT 4 · SHOPEASY
+E-Mail manuell in Tasklist erfassen. REST-Meldungen starten über die Retouren-ID. Teilprozesse über das Pluszeichen öffnen.</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:textAnnotation id="Soll_Note_Policy">
+      <bpmn:text>ENTSCHEIDUNGEN
+Sprint-2-gRPC liefert Annahme, Ablehnung oder Prüfbedarf. Hinweise und Grenzfälle prüft der Kundenservice. Die Buchhaltung wählt die Erstattungsart separat.</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:textAnnotation id="Soll_Note_Weakness">
+      <bpmn:text>SYSTEMARCHITEKTUR
+Tasklist → Camunda 8 → Job-Worker → Sprint-2-REST/gRPC. REST-Statusänderungen → RabbitMQ → Status-Consumer. Manuelle Bestandsbuchung in der ERP-Übungsapp. Verlauf in Operate.</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:textAnnotation id="Soll_ReportNote">
+      <bpmn:text>Kennzahlen: Retourenquote, Bearbeitungsdauer, Gründe.
+Gemeinsame Fallakte statt mehrfacher manueller Datenpflege.
+Sprint 1 liefert Definitionen; keine KPI-Messwerte werden erzeugt.</bpmn:text>
+    </bpmn:textAnnotation>
+  </bpmn:collaboration>
+  <bpmndi:BPMNDiagram id="Diagram_Soll" name="Soll: Übersicht">
+    <bpmndi:BPMNPlane id="Plane_Diagram_Soll" bpmnElement="Collaboration_Soll">
+      <bpmndi:BPMNShape id="Shape_Pool_Soll" bpmnElement="Pool_Soll" isHorizontal="true">
+        <dc:Bounds x="155" y="80" width="3505" height="1140" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Soll_Lane_2_di" bpmnElement="Soll_Lane_2" isHorizontal="true">
+        <dc:Bounds x="185" y="960" width="3475" height="260" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Soll_Lane_1_di" bpmnElement="Soll_Lane_1" isHorizontal="true">
+        <dc:Bounds x="185" y="590" width="3475" height="370" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Soll_Lane_0_di" bpmnElement="Soll_Lane_0" isHorizontal="true">
+        <dc:Bounds x="185" y="80" width="3475" height="510" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Web" bpmnElement="Soll_Web">
+        <dc:Bounds x="272" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="225" y="227" width="130" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Market" bpmnElement="Soll_Market">
+        <dc:Bounds x="272" y="322" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="225" y="367" width="130" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Mail" bpmnElement="Soll_Mail">
+        <dc:Bounds x="272" y="462" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="225" y="507" width="130" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Merge" bpmnElement="Soll_Merge" isMarkerVisible="true">
+        <dc:Bounds x="775" y="315" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Accepted" bpmnElement="Soll_Accepted" isMarkerVisible="true">
+        <dc:Bounds x="2025" y="315" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1905" y="378" width="125" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Book" bpmnElement="Soll_Book">
+        <dc:Bounds x="2230" y="597" width="180" height="86" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_GoodsMerge" bpmnElement="Soll_GoodsMerge" isMarkerVisible="true">
+        <dc:Bounds x="2565" y="705" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Notify" bpmnElement="Soll_Notify">
+        <dc:Bounds x="3010" y="297" width="180" height="86" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Record" bpmnElement="Soll_Record">
+        <dc:Bounds x="3270" y="297" width="180" height="86" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_End" bpmnElement="Soll_End">
+        <dc:Bounds x="3542" y="322" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3495" y="367" width="130" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Soll_EmailAI_di" bpmnElement="Soll_EmailAI">
+        <dc:Bounds x="430" y="437" width="180" height="86" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Intake" bpmnElement="Soll_Intake" isExpanded="false">
+        <dc:Bounds x="910" y="297" width="180" height="86" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Transport" bpmnElement="Soll_Transport" isExpanded="false">
+        <dc:Bounds x="1180" y="657" width="180" height="86" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Warehouse" bpmnElement="Soll_Warehouse" isExpanded="false">
+        <dc:Bounds x="1450" y="657" width="180" height="86" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Decision" bpmnElement="Soll_Decision" isExpanded="false">
+        <dc:Bounds x="1720" y="297" width="180" height="86" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Disposition" bpmnElement="Soll_Disposition" isExpanded="false">
+        <dc:Bounds x="2230" y="777" width="180" height="86" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Refund" bpmnElement="Soll_Refund" isExpanded="false">
+        <dc:Bounds x="2750" y="1057" width="180" height="86" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_Soll_Flow_Web" bpmnElement="Soll_Flow_Web">
+        <di:waypoint x="308" y="200" />
+        <di:waypoint x="800" y="200" />
+        <di:waypoint x="800" y="315" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Flow_Market" bpmnElement="Soll_Flow_Market">
+        <di:waypoint x="308" y="340" />
+        <di:waypoint x="775" y="340" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Flow_Mail" bpmnElement="Soll_Flow_Mail">
+        <di:waypoint x="308" y="480" />
+        <di:waypoint x="430" y="480" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Soll_EmailAI_Merge_di" bpmnElement="Soll_EmailAI_Merge">
+        <di:waypoint x="610" y="480" />
+        <di:waypoint x="800" y="480" />
+        <di:waypoint x="800" y="365" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Flow_Merge_Intake" bpmnElement="Soll_Flow_Merge_Intake">
+        <di:waypoint x="825" y="340" />
+        <di:waypoint x="910" y="340" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Flow_Intake_Transport" bpmnElement="Soll_Flow_Intake_Transport">
+        <di:waypoint x="1090" y="340" />
+        <di:waypoint x="1130" y="340" />
+        <di:waypoint x="1130" y="700" />
+        <di:waypoint x="1180" y="700" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Flow_Transport_Warehouse" bpmnElement="Soll_Flow_Transport_Warehouse">
+        <di:waypoint x="1360" y="700" />
+        <di:waypoint x="1450" y="700" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Flow_Warehouse_Decision" bpmnElement="Soll_Flow_Warehouse_Decision">
+        <di:waypoint x="1630" y="700" />
+        <di:waypoint x="1680" y="700" />
+        <di:waypoint x="1680" y="340" />
+        <di:waypoint x="1720" y="340" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Flow_Decision_Accepted" bpmnElement="Soll_Flow_Decision_Accepted">
+        <di:waypoint x="1900" y="340" />
+        <di:waypoint x="2025" y="340" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Flow_Accepted" bpmnElement="Soll_Flow_Accepted">
+        <di:waypoint x="2075" y="340" />
+        <di:waypoint x="2160" y="340" />
+        <di:waypoint x="2160" y="640" />
+        <di:waypoint x="2230" y="640" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2100" y="305" width="140" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Flow_Rejected" bpmnElement="Soll_Flow_Rejected">
+        <di:waypoint x="2050" y="365" />
+        <di:waypoint x="2050" y="820" />
+        <di:waypoint x="2230" y="820" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2070" y="775" width="140" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Flow_Book_Merge" bpmnElement="Soll_Flow_Book_Merge">
+        <di:waypoint x="2410" y="640" />
+        <di:waypoint x="2590" y="640" />
+        <di:waypoint x="2590" y="705" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Flow_Dispose_Merge" bpmnElement="Soll_Flow_Dispose_Merge">
+        <di:waypoint x="2410" y="820" />
+        <di:waypoint x="2590" y="820" />
+        <di:waypoint x="2590" y="755" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Flow_ToRefund" bpmnElement="Soll_Flow_ToRefund">
+        <di:waypoint x="2615" y="730" />
+        <di:waypoint x="2700" y="730" />
+        <di:waypoint x="2700" y="1100" />
+        <di:waypoint x="2750" y="1100" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Flow_Refund_Notify" bpmnElement="Soll_Flow_Refund_Notify">
+        <di:waypoint x="2930" y="1100" />
+        <di:waypoint x="2970" y="1100" />
+        <di:waypoint x="2970" y="340" />
+        <di:waypoint x="3010" y="340" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Flow_Notify_Record" bpmnElement="Soll_Flow_Notify_Record">
+        <di:waypoint x="3190" y="340" />
+        <di:waypoint x="3270" y="340" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Flow_Record_End" bpmnElement="Soll_Flow_Record_End">
+        <di:waypoint x="3450" y="340" />
+        <di:waypoint x="3542" y="340" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Shape_Pool_Report_Soll" bpmnElement="Pool_Report_Soll" isHorizontal="true">
+        <dc:Bounds x="155" y="1510" width="3505" height="230" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Soll_Lane_Report_di" bpmnElement="Soll_Lane_Report" isHorizontal="true">
+        <dc:Bounds x="185" y="1510" width="3475" height="230" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Month" bpmnElement="Soll_Month">
+        <dc:Bounds x="272" y="1602" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="255" y="1648" width="71" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_MonthlyReport" bpmnElement="Soll_MonthlyReport">
+        <dc:Bounds x="450" y="1577" width="240" height="86" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_ReportEnd" bpmnElement="Soll_ReportEnd">
+        <dc:Bounds x="870" y="1602" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="856" y="1648" width="65" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_Soll_MonthToReport" bpmnElement="Soll_MonthToReport">
+        <di:waypoint x="308" y="1620" />
+        <di:waypoint x="450" y="1620" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_ReportComplete" bpmnElement="Soll_ReportComplete">
+        <di:waypoint x="690" y="1620" />
+        <di:waypoint x="870" y="1620" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Shape_Soll_Note_Scope" bpmnElement="Soll_Note_Scope">
+        <dc:Bounds x="240" y="1270" width="1030" height="150" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Note_Policy" bpmnElement="Soll_Note_Policy">
+        <dc:Bounds x="1360" y="1270" width="1030" height="150" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Note_Weakness" bpmnElement="Soll_Note_Weakness">
+        <dc:Bounds x="2480" y="1270" width="1030" height="150" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_ReportNote" bpmnElement="Soll_ReportNote">
+        <dc:Bounds x="1220" y="1570" width="1000" height="110" />
+      </bpmndi:BPMNShape>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="Diagram_Soll_Intake" name="Anmeldung bearbeiten und Label bereitstellen">
+    <bpmndi:BPMNPlane id="Plane_Diagram_Soll_Intake" bpmnElement="Soll_Intake">
+      <bpmndi:BPMNShape id="Soll_Intake_Lane_di" bpmnElement="Soll_Intake_Lane" isHorizontal="true">
+        <dc:Bounds x="35" y="60" width="1630" height="440" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Intake_Start" bpmnElement="Soll_Intake_Start">
+        <dc:Bounds x="115" y="185" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="73" y="231" width="120" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Intake_Step1" bpmnElement="Soll_Intake_Step1">
+        <dc:Bounds x="210" y="160" width="170" height="86" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Intake_Step2" bpmnElement="Soll_Intake_Step2">
+        <dc:Bounds x="440" y="160" width="170" height="86" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Intake_Step3" bpmnElement="Soll_Intake_Step3">
+        <dc:Bounds x="670" y="360" width="170" height="86" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Intake_Step4" bpmnElement="Soll_Intake_Step4">
+        <dc:Bounds x="1100" y="160" width="170" height="86" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Intake_End" bpmnElement="Soll_Intake_End">
+        <dc:Bounds x="1410" y="185" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1368" y="231" width="120" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_DataClear" bpmnElement="Soll_DataClear" isMarkerVisible="true">
+        <dc:Bounds x="730" y="178" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="780" y="240" width="170" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Intake_Note" bpmnElement="Soll_Intake_Note">
+        <dc:Bounds x="210" y="520" width="1410" height="100" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_Soll_Intake_Step1_In" bpmnElement="Soll_Intake_Step1_In">
+        <di:waypoint x="151" y="203" />
+        <di:waypoint x="210" y="203" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Intake_Step2_In" bpmnElement="Soll_Intake_Step2_In">
+        <di:waypoint x="380" y="203" />
+        <di:waypoint x="440" y="203" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Intake_Finish" bpmnElement="Soll_Intake_Finish">
+        <di:waypoint x="1270" y="203" />
+        <di:waypoint x="1410" y="203" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_CheckData" bpmnElement="Soll_CheckData">
+        <di:waypoint x="610" y="203" />
+        <di:waypoint x="730" y="203" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_DataClearYes" bpmnElement="Soll_DataClearYes">
+        <di:waypoint x="780" y="203" />
+        <di:waypoint x="1100" y="203" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="930" y="170" width="50" height="25" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_DataClearNo" bpmnElement="Soll_DataClearNo">
+        <di:waypoint x="755" y="228" />
+        <di:waypoint x="755" y="360" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="780" y="300" width="60" height="25" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_RecheckData" bpmnElement="Soll_RecheckData">
+        <di:waypoint x="670" y="403" />
+        <di:waypoint x="525" y="403" />
+        <di:waypoint x="525" y="246" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="540" y="350" width="110" height="30" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="Diagram_Soll_Warehouse" name="Wareneingang und Zustand erfassen">
+    <bpmndi:BPMNPlane id="Plane_Diagram_Soll_Warehouse" bpmnElement="Soll_Warehouse">
+      <bpmndi:BPMNShape id="Soll_Warehouse_Lane_di" bpmnElement="Soll_Warehouse_Lane" isHorizontal="true">
+        <dc:Bounds x="35" y="60" width="1340" height="230" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Warehouse_Start" bpmnElement="Soll_Warehouse_Start">
+        <dc:Bounds x="115" y="185" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="73" y="231" width="120" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Warehouse_Step1" bpmnElement="Soll_Warehouse_Step1">
+        <dc:Bounds x="210" y="160" width="170" height="86" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Warehouse_Step2" bpmnElement="Soll_Warehouse_Step2">
+        <dc:Bounds x="440" y="160" width="170" height="86" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Warehouse_Step3" bpmnElement="Soll_Warehouse_Step3">
+        <dc:Bounds x="670" y="160" width="170" height="86" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Warehouse_Step4" bpmnElement="Soll_Warehouse_Step4">
+        <dc:Bounds x="900" y="160" width="170" height="86" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Warehouse_End" bpmnElement="Soll_Warehouse_End">
+        <dc:Bounds x="1130" y="185" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1088" y="231" width="120" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Warehouse_Note" bpmnElement="Soll_Warehouse_Note">
+        <dc:Bounds x="210" y="310" width="1120" height="100" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_Soll_Warehouse_Step1_In" bpmnElement="Soll_Warehouse_Step1_In">
+        <di:waypoint x="151" y="203" />
+        <di:waypoint x="210" y="203" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Warehouse_Step2_In" bpmnElement="Soll_Warehouse_Step2_In">
+        <di:waypoint x="380" y="203" />
+        <di:waypoint x="440" y="203" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Warehouse_Step3_In" bpmnElement="Soll_Warehouse_Step3_In">
+        <di:waypoint x="610" y="203" />
+        <di:waypoint x="670" y="203" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Warehouse_Step4_In" bpmnElement="Soll_Warehouse_Step4_In">
+        <di:waypoint x="840" y="203" />
+        <di:waypoint x="900" y="203" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Warehouse_Finish" bpmnElement="Soll_Warehouse_Finish">
+        <di:waypoint x="1070" y="203" />
+        <di:waypoint x="1130" y="203" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="Diagram_Soll_Decision" name="Retoure beurteilen und Grenzfälle klären">
+    <bpmndi:BPMNPlane id="Plane_Diagram_Soll_Decision" bpmnElement="Soll_Decision">
+      <bpmndi:BPMNShape id="Soll_Decision_Lane_di" bpmnElement="Soll_Decision_Lane" isHorizontal="true">
+        <dc:Bounds x="35" y="60" width="1870" height="440" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Decision_Start" bpmnElement="Soll_Decision_Start">
+        <dc:Bounds x="115" y="185" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="73" y="231" width="120" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Decision_Step1" bpmnElement="Soll_Decision_Step1">
+        <dc:Bounds x="210" y="160" width="170" height="86" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Decision_Step2" bpmnElement="Soll_Decision_Step2">
+        <dc:Bounds x="440" y="160" width="170" height="86" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Borderline" bpmnElement="Soll_Borderline" isMarkerVisible="true">
+        <dc:Bounds x="760" y="178" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="815" y="245" width="160" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Escalate" bpmnElement="Soll_Escalate">
+        <dc:Bounds x="910" y="360" width="190" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_DecisionLog" bpmnElement="Soll_DecisionLog">
+        <dc:Bounds x="1200" y="360" width="190" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_DecisionMerge" bpmnElement="Soll_DecisionMerge" isMarkerVisible="true">
+        <dc:Bounds x="1480" y="178" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Decision_End" bpmnElement="Soll_Decision_End">
+        <dc:Bounds x="1630" y="185" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1588" y="231" width="120" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_DecisionLogAll" bpmnElement="Soll_DecisionLogAll">
+        <dc:Bounds x="1190" y="160" width="190" height="86" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Decision_Note" bpmnElement="Soll_Decision_Note">
+        <dc:Bounds x="210" y="520" width="1650" height="100" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_Soll_Decision_Step1_In" bpmnElement="Soll_Decision_Step1_In">
+        <di:waypoint x="151" y="203" />
+        <di:waypoint x="210" y="203" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Decision_Step2_In" bpmnElement="Soll_Decision_Step2_In">
+        <di:waypoint x="380" y="203" />
+        <di:waypoint x="440" y="203" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_ToBorderline" bpmnElement="Soll_ToBorderline">
+        <di:waypoint x="610" y="203" />
+        <di:waypoint x="760" y="203" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_BorderlineYes" bpmnElement="Soll_BorderlineYes">
+        <di:waypoint x="785" y="228" />
+        <di:waypoint x="785" y="400" />
+        <di:waypoint x="910" y="400" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="815" y="360" width="50" height="25" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_BorderlineNo" bpmnElement="Soll_BorderlineNo">
+        <di:waypoint x="810" y="203" />
+        <di:waypoint x="1190" y="203" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1110" y="165" width="60" height="25" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_EscalateLog" bpmnElement="Soll_EscalateLog">
+        <di:waypoint x="1100" y="400" />
+        <di:waypoint x="1200" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_LogMerge" bpmnElement="Soll_LogMerge">
+        <di:waypoint x="1390" y="400" />
+        <di:waypoint x="1505" y="400" />
+        <di:waypoint x="1505" y="228" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_DecisionEnd" bpmnElement="Soll_DecisionEnd">
+        <di:waypoint x="1530" y="203" />
+        <di:waypoint x="1630" y="203" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_LogAllMerge" bpmnElement="Soll_LogAllMerge">
+        <di:waypoint x="1380" y="203" />
+        <di:waypoint x="1480" y="203" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="Diagram_Soll_Disposition" name="Alternative Warenbehandlung">
+    <bpmndi:BPMNPlane id="Plane_Diagram_Soll_Disposition" bpmnElement="Soll_Disposition">
+      <bpmndi:BPMNShape id="Soll_Disposition_Lane_di" bpmnElement="Soll_Disposition_Lane" isHorizontal="true">
+        <dc:Bounds x="35" y="60" width="1485" height="510" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Disposition_Start" bpmnElement="Soll_Disposition_Start">
+        <dc:Bounds x="115" y="303" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="73" y="349" width="120" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Disposition_Choice" bpmnElement="Soll_Disposition_Choice" isMarkerVisible="true">
+        <dc:Bounds x="480.0" y="296" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="120" y="293" width="160" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Disposition_Merge" bpmnElement="Soll_Disposition_Merge" isMarkerVisible="true">
+        <dc:Bounds x="1025.0" y="296" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Disposition_End" bpmnElement="Soll_Disposition_End">
+        <dc:Bounds x="1170.0" y="303" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1128.0" y="349" width="120" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Disposition_Option1" bpmnElement="Soll_Disposition_Option1">
+        <dc:Bounds x="705.0" y="135" width="180" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Disposition_Option3" bpmnElement="Soll_Disposition_Option3">
+        <dc:Bounds x="705.0" y="455" width="180" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Disposition_Note" bpmnElement="Soll_Disposition_Note">
+        <dc:Bounds x="445.0" y="590" width="1030" height="100" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_Soll_Disposition_Enter" bpmnElement="Soll_Disposition_Enter">
+        <di:waypoint x="151" y="321" />
+        <di:waypoint x="212" y="321" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Disposition_Option1_In" bpmnElement="Soll_Disposition_Option1_In">
+        <di:waypoint x="505.0" y="296" />
+        <di:waypoint x="505.0" y="175" />
+        <di:waypoint x="705.0" y="175" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="555.0" y="140" width="135" height="30" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Disposition_Option1_Out" bpmnElement="Soll_Disposition_Option1_Out">
+        <di:waypoint x="885.0" y="175" />
+        <di:waypoint x="1050.0" y="175" />
+        <di:waypoint x="1050.0" y="296" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Disposition_Option3_In" bpmnElement="Soll_Disposition_Option3_In">
+        <di:waypoint x="505.0" y="346" />
+        <di:waypoint x="505.0" y="495" />
+        <di:waypoint x="705.0" y="495" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="574.0" y="460" width="98" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Disposition_Option3_Out" bpmnElement="Soll_Disposition_Option3_Out">
+        <di:waypoint x="885.0" y="495" />
+        <di:waypoint x="1050.0" y="495" />
+        <di:waypoint x="1050.0" y="346" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Disposition_Finish" bpmnElement="Soll_Disposition_Finish">
+        <di:waypoint x="1075.0" y="321" />
+        <di:waypoint x="1170.0" y="321" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Soll_Disposition_Auswahl_di" bpmnElement="Soll_Disposition_Auswahl">
+        <dc:Bounds x="212" y="281" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Soll_Disposition_Auswahl_Weiter_di" bpmnElement="Soll_Disposition_Auswahl_Weiter">
+        <di:waypoint x="382" y="321" />
+        <di:waypoint x="480" y="321" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="Diagram_Soll_Refund" name="Erstattung klären und durchführen">
+    <bpmndi:BPMNPlane id="Plane_Diagram_Soll_Refund" bpmnElement="Soll_Refund">
+      <bpmndi:BPMNShape id="Soll_Refund_Lane_di" bpmnElement="Soll_Refund_Lane" isHorizontal="true">
+        <dc:Bounds x="35" y="60" width="1485" height="510" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Refund_Start" bpmnElement="Soll_Refund_Start">
+        <dc:Bounds x="115" y="303" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="73" y="349" width="120" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Refund_Choice" bpmnElement="Soll_Refund_Choice" isMarkerVisible="true">
+        <dc:Bounds x="480.0" y="296" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="120" y="293" width="160" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Refund_Merge" bpmnElement="Soll_Refund_Merge" isMarkerVisible="true">
+        <dc:Bounds x="1025.0" y="296" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Refund_End" bpmnElement="Soll_Refund_End">
+        <dc:Bounds x="1170.0" y="303" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1128.0" y="349" width="120" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_1ljanzu_di" bpmnElement="Soll_Refund_Option3">
+        <dc:Bounds x="705.0" y="455" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_1f5pjyc_di" bpmnElement="Soll_Refund_Option2">
+        <dc:Bounds x="705.0" y="281" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_0xem2ry_di" bpmnElement="Soll_Refund_Option1">
+        <dc:Bounds x="705.0" y="135" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Refund_Note" bpmnElement="Soll_Refund_Note">
+        <dc:Bounds x="445.0" y="590" width="1030" height="100" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_Soll_Refund_Enter" bpmnElement="Soll_Refund_Enter">
+        <di:waypoint x="151" y="321" />
+        <di:waypoint x="212" y="321" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Refund_Option1_In" bpmnElement="Soll_Refund_Option1_In">
+        <di:waypoint x="505.0" y="296" />
+        <di:waypoint x="505.0" y="175" />
+        <di:waypoint x="705.0" y="175" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="555.0" y="140" width="135" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Refund_Option1_Out" bpmnElement="Soll_Refund_Option1_Out">
+        <di:waypoint x="805.0" y="175" />
+        <di:waypoint x="1050.0" y="175" />
+        <di:waypoint x="1050.0" y="296" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Refund_Option2_In" bpmnElement="Soll_Refund_Option2_In">
+        <di:waypoint x="530.0" y="321" />
+        <di:waypoint x="705.0" y="321" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="555.0" y="283" width="140" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Refund_Option2_Out" bpmnElement="Soll_Refund_Option2_Out">
+        <di:waypoint x="805.0" y="321" />
+        <di:waypoint x="1025.0" y="321" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Refund_Option3_In" bpmnElement="Soll_Refund_Option3_In">
+        <di:waypoint x="505.0" y="346" />
+        <di:waypoint x="505.0" y="495" />
+        <di:waypoint x="705.0" y="495" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="555.0" y="460" width="135" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Refund_Option3_Out" bpmnElement="Soll_Refund_Option3_Out">
+        <di:waypoint x="805.0" y="495" />
+        <di:waypoint x="1050.0" y="495" />
+        <di:waypoint x="1050.0" y="346" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Refund_Finish" bpmnElement="Soll_Refund_Finish">
+        <di:waypoint x="1075.0" y="321" />
+        <di:waypoint x="1170.0" y="321" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Soll_Refund_Auswahl_di" bpmnElement="Soll_Refund_Auswahl">
+        <dc:Bounds x="212" y="281" width="170" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Soll_Refund_Auswahl_Weiter_di" bpmnElement="Soll_Refund_Auswahl_Weiter">
+        <di:waypoint x="382" y="321" />
+        <di:waypoint x="480" y="321" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="Diagram_Soll_Transport" name="Rücksendung verfolgen">
+    <bpmndi:BPMNPlane id="Plane_Diagram_Soll_Transport" bpmnElement="Soll_Transport">
+      <bpmndi:BPMNShape id="Soll_Transport_Lane_di" bpmnElement="Soll_Transport_Lane" isHorizontal="true">
+        <dc:Bounds x="35" y="60" width="1320" height="230" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Transport_Start" bpmnElement="Soll_Transport_Start">
+        <dc:Bounds x="115" y="185" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="73" y="231" width="120" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Transport_Step1" bpmnElement="Soll_Transport_Step1">
+        <dc:Bounds x="210" y="160" width="170" height="86" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Transport_Step2" bpmnElement="Soll_Transport_Step2">
+        <dc:Bounds x="440" y="160" width="170" height="86" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Transport_End" bpmnElement="Soll_Transport_End">
+        <dc:Bounds x="1020" y="185" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="978" y="231" width="120" height="48" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Arrived" bpmnElement="Soll_Arrived" isMarkerVisible="true">
+        <dc:Bounds x="800" y="178" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="760" y="238" width="130" height="45" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Soll_Transport_Note" bpmnElement="Soll_Transport_Note">
+        <dc:Bounds x="210" y="310" width="1100" height="100" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_Soll_Transport_Step1_In" bpmnElement="Soll_Transport_Step1_In">
+        <di:waypoint x="151" y="203" />
+        <di:waypoint x="210" y="203" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Transport_Step2_In" bpmnElement="Soll_Transport_Step2_In">
+        <di:waypoint x="380" y="203" />
+        <di:waypoint x="440" y="203" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_Transport_Finish" bpmnElement="Soll_Transport_Finish">
+        <di:waypoint x="850" y="203" />
+        <di:waypoint x="1020" y="203" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="915" y="170" width="50" height="25" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_CheckArrival" bpmnElement="Soll_CheckArrival">
+        <di:waypoint x="610" y="203" />
+        <di:waypoint x="800" y="203" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Soll_NextTracking" bpmnElement="Soll_NextTracking">
+        <di:waypoint x="825" y="178" />
+        <di:waypoint x="825" y="100" />
+        <di:waypoint x="295" y="100" />
+        <di:waypoint x="295" y="160" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="545" y="70" width="60" height="25" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -1,0 +1,37 @@
+{
+  "components": [
+    {
+      "id": "Text_Hinweis",
+      "type": "text",
+      "text": "**Retoure:** {{external_return_id}} · **Bestellung:** {{order_id}} · **Artikel:** {{sku}} · **Menge:** {{quantity}}"
+    },
+    {
+      "type": "select",
+      "id": "Field_disposition",
+      "key": "disposition",
+      "label": "Durchgeführte Maßnahme",
+      "values": [
+        {
+          "label": "Rückversand",
+          "value": "RETURN"
+        },
+        {
+          "label": "Spende",
+          "value": "DONATE"
+        },
+        {
+          "label": "Entsorgung",
+          "value": "DISPOSE"
+        }
+      ],
+      "validate": {
+        "required": true
+      }
+    }
+  ],
+  "type": "default",
+  "id": "WS26_G2_DVG_S4_Verwertungswahl",
+  "executionPlatform": "Camunda Cloud",
+  "executionPlatformVersion": "8.10.0",
+  "schemaVersion": 16
+}
