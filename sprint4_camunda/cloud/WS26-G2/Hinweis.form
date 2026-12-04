@@ -1,0 +1,33 @@
+{
+  "components": [
+    {
+      "id": "Text_Hinweis",
+      "type": "text",
+      "text": "**Retoure:** {{external_return_id}} · **Bestellung:** {{order_id}} · **Artikel:** {{sku}} · **Menge:** {{quantity}}"
+    },
+    {
+      "id": "F_riskAssessment",
+      "type": "select",
+      "key": "riskAssessment",
+      "label": "Ergebnis der menschlichen Hinweisprüfung",
+      "validate": {
+        "required": true
+      },
+      "values": [
+        {
+          "label": "Kein zusätzlicher Hinweis",
+          "value": "CLEAR"
+        },
+        {
+          "label": "Manuelle Entscheidung erforderlich",
+          "value": "REVIEW"
+        }
+      ]
+    }
+  ],
+  "type": "default",
+  "id": "WS26_G2_DVG_S4_Hinweis",
+  "executionPlatform": "Camunda Cloud",
+  "executionPlatformVersion": "8.10.0",
+  "schemaVersion": 16
+}

@@ -11,7 +11,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     listing = commands.add_parser("list")
     listing.add_argument("--status", choices=["REGISTERED", "RECEIVED", "INSPECTED"])
-    listing.add_argument("--marketplace", choices=["AMAZON", "ZALANDO"])
+    listing.add_argument("--marketplace", choices=["AMAZON", "ZALANDO", "WEBSHOP"])
     single = commands.add_parser("get")
     single.add_argument("return_id")
     order = commands.add_parser("order")

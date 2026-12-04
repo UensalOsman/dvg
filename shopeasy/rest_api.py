@@ -1,15 +1,20 @@
+import os
+import secrets
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from .storage import DomainError
 
 
+Marketplace = Literal["AMAZON", "ZALANDO", "WEBSHOP"]
+
+
 class ReturnView(BaseModel):
     return_id: str
-    marketplace: Literal["AMAZON", "ZALANDO"]
+    marketplace: Marketplace
     external_return_id: str
     order_id: str
     sku: str
@@ -24,7 +29,21 @@ class StatusUpdate(BaseModel):
     status: Literal["REGISTERED", "RECEIVED", "INSPECTED"]
 
 
+class Registration(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    marketplace: Marketplace
+    external_return_id: str = Field(min_length=1, max_length=100)
+    order_id: str = Field(min_length=1, max_length=100)
+    sku: str = Field(min_length=1, max_length=100)
+    quantity: int = Field(gt=0, strict=True)
+    reason: str = Field(min_length=1, max_length=500)
+
+
 def create_app(store, messaging):
+    start_workflow = os.getenv("SHOPEASY_START_WORKFLOW_FROM_REST") == "1"
+    worker_token = os.getenv("SHOPEASY_WORKER_TOKEN")
+    if start_workflow and not worker_token:
+        raise ValueError("Für automatische Prozessstarts muss SHOPEASY_WORKER_TOKEN gesetzt sein.")
     app = FastAPI(title="ShopEasy Sprint 2 - Mock Retouren-API",version="1.0.0",description="Simulierte Amazon-/Zalando-Retouren. Keine Verbindung zu echten Marktplatzkonten.")
 
     def translate(error):
@@ -36,11 +55,21 @@ def create_app(store, messaging):
 
     @app.get("/health")
     def health():
-        return {"service":"shopeasy-sprint2","broker_connected":messaging.publisher_connected,"consumer_connected":messaging.consumer_connected,"pending_events":store.pending_count(),"received_message_count":messaging.received_count,"duplicate_message_count":messaging.duplicate_count}
+        return {"service":"shopeasy-sprint2","broker_connected":messaging.publisher_connected,"pending_events":store.pending_count()}
 
     @app.get("/api/v1/returns")
-    def list_returns(status: Literal["REGISTERED", "RECEIVED", "INSPECTED"] | None = None, marketplace: Literal["AMAZON", "ZALANDO"] | None = None):
+    def list_returns(status: Literal["REGISTERED", "RECEIVED", "INSPECTED"] | None = None, marketplace: Marketplace | None = None):
         return {"data": store.list_returns(status, marketplace)}
+
+    @app.post("/api/v1/returns", response_model=ReturnView)
+    def register_return(payload: Registration, x_shopeasy_worker_token: str | None = Header(default=None, include_in_schema=False)):
+        from_worker = x_shopeasy_worker_token is not None
+        if from_worker and not (worker_token and secrets.compare_digest(x_shopeasy_worker_token.encode(), worker_token.encode())):
+            raise HTTPException(403, detail="Ungültiger Worker-Token.")
+        try:
+            return store.register_return(payload.model_dump(), enqueue_workflow=start_workflow and not from_worker)
+        except DomainError as error:
+            raise translate(error) from error
 
     @app.get("/api/v1/orders/{order_id}")
     def get_order(order_id: str):

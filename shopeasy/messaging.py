@@ -1,6 +1,8 @@
 import json
 import logging
+import math
 import threading
+import time
 
 import pika
 
@@ -12,7 +14,10 @@ logger = logging.getLogger(__name__)
 
 
 class Messaging:
-    def __init__(self, store, port=5672, host="broker", username="demo", password="demo", virtual_host="/"):
+    def __init__(self, store, port=5672, host="broker", username="demo", password="demo", virtual_host="/", ack_delay_seconds=0):
+        self.ack_delay_seconds = float(ack_delay_seconds)
+        if not math.isfinite(self.ack_delay_seconds) or self.ack_delay_seconds < 0:
+            raise ValueError("Die Bestaetigungsverzoegerung muss eine endliche, nichtnegative Zahl sein.")
         self.store = store
         self.port = port
         self.host = host
@@ -83,11 +88,22 @@ class Messaging:
     def on_message(self, channel, method, properties, body):
         try:
             event = json.loads(body)
+            logger.info("Nachricht empfangen:\n%s", json.dumps(event, ensure_ascii=False, indent=2))
             inserted = self.store.consume(event)
+            logger.info("Nachricht %s: %s", "gespeichert" if inserted else "als Duplikat erkannt", event["event_id"])
             self.received_count += 1
             if not inserted:
                 self.duplicate_count += 1
+            deadline = time.monotonic() + self.ack_delay_seconds
+            while not self.stopping.is_set():
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                channel.connection.sleep(min(0.2, remaining))
+            if self.stopping.is_set():
+                return
             channel.basic_ack(delivery_tag=method.delivery_tag)
+            logger.info("Nachricht bestaetigt (ACK): %s", event["event_id"])
         except (ValueError, KeyError, TypeError, DomainError):
             logger.exception("Ungueltige Statusnachricht wird verworfen.")
             if channel.is_open:
@@ -121,8 +137,9 @@ class Messaging:
             self.consumer_connected = False
             self.close_connection(connection)
 
-    def start(self):
-        for target in (self.publish_loop,self.consume_loop):
+    def start(self, consume=True):
+        targets = (self.publish_loop,self.consume_loop) if consume else (self.publish_loop,)
+        for target in targets:
             thread = threading.Thread(target=target,daemon=True)
             thread.start()
             self.threads.append(thread)

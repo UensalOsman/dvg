@@ -1,0 +1,88 @@
+{
+  "components": [
+    {
+      "type": "text",
+      "id": "Text_mail",
+      "text": "**Eingegangene E-Mail**  \n{{mailText}}  \nÜbertrage die Angaben. Für dieselbe Meldung dieselbe externe Retourennummer verwenden."
+    },
+    {
+      "type": "select",
+      "id": "Field_marketplace",
+      "key": "marketplace",
+      "label": "Verkaufskanal",
+      "values": [
+        {
+          "label": "ShopEasy-Webshop",
+          "value": "WEBSHOP"
+        },
+        {
+          "label": "Amazon",
+          "value": "AMAZON"
+        },
+        {
+          "label": "Zalando",
+          "value": "ZALANDO"
+        }
+      ],
+      "validate": {
+        "required": true
+      }
+    },
+    {
+      "type": "textfield",
+      "id": "Field_external_return_id",
+      "key": "external_return_id",
+      "label": "Externe Meldenummer",
+      "validate": {
+        "required": true,
+        "maxLength": 100
+      }
+    },
+    {
+      "type": "textfield",
+      "id": "Field_order_id",
+      "key": "order_id",
+      "label": "Bestellnummer",
+      "validate": {
+        "required": true,
+        "maxLength": 100
+      }
+    },
+    {
+      "type": "textfield",
+      "id": "Field_sku",
+      "key": "sku",
+      "label": "Artikelnummer (SKU)",
+      "validate": {
+        "required": true,
+        "maxLength": 100
+      }
+    },
+    {
+      "type": "number",
+      "id": "Field_quantity",
+      "key": "quantity",
+      "label": "Anzahl",
+      "validate": {
+        "required": true,
+        "min": 1
+      },
+      "decimalDigits": 0
+    },
+    {
+      "type": "textfield",
+      "id": "Field_reason",
+      "key": "reason",
+      "label": "Retourengrund",
+      "validate": {
+        "required": true,
+        "maxLength": 500
+      }
+    }
+  ],
+  "type": "default",
+  "id": "WS26_G2_DVG_S4_Mail",
+  "executionPlatform": "Camunda Cloud",
+  "executionPlatformVersion": "8.10.0",
+  "schemaVersion": 16
+}

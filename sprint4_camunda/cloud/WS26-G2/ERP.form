@@ -1,0 +1,29 @@
+{
+  "components": [
+    {
+      "id": "Text_Hinweis",
+      "type": "text",
+      "text": "**Retoure:** {{external_return_id}} · **Bestellung:** {{order_id}} · **Artikel:** {{sku}} · **Menge:** {{quantity}}"
+    },
+    {
+      "type": "text",
+      "id": "Text_erp",
+      "text": "Öffne die [ERP-Bestandsbuchung](https://anhe0003.github.io/this-and-that/ERP_Bestandsbuchung.html). Buche den Artikel und bestätige die Buchung hier. Verwende die externe Retourennummer, zum Beispiel RET-2026-00001. Die interne UUID dient der REST-API."
+    },
+    {
+      "type": "textfield",
+      "id": "Field_erpReference",
+      "key": "erpReference",
+      "label": "Buchungsbeleg oder dokumentierter Buchungsvermerk",
+      "validate": {
+        "required": true,
+        "maxLength": 250
+      }
+    }
+  ],
+  "type": "default",
+  "id": "WS26_G2_DVG_S4_ERP",
+  "executionPlatform": "Camunda Cloud",
+  "executionPlatformVersion": "8.10.0",
+  "schemaVersion": 16
+}

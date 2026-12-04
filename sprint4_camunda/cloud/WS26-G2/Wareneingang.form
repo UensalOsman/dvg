@@ -1,0 +1,77 @@
+{
+  "components": [
+    {
+      "type": "text",
+      "id": "Text_retoure",
+      "text": "**Retoure:** {{return_id}}  \n**Bestellung:** {{order_id}} · **Artikel:** {{sku}} · **Menge:** {{quantity}}"
+    },
+    {
+      "type": "text",
+      "id": "Text_tracking",
+      "text": "**Retourenlabel:** {{trackingReference}}"
+    },
+    {
+      "type": "select",
+      "id": "Field_observed_condition",
+      "key": "observed_condition",
+      "label": "Zustand bei Eingang",
+      "values": [
+        {
+          "label": "Neuwertig",
+          "value": "AS_NEW"
+        },
+        {
+          "label": "Leichte Gebrauchsspuren",
+          "value": "MINOR_WEAR"
+        },
+        {
+          "label": "Deutlich getragen",
+          "value": "VISIBLY_WORN"
+        },
+        {
+          "label": "Beschädigt",
+          "value": "DAMAGED"
+        },
+        {
+          "label": "Etiketten fehlen",
+          "value": "MISSING_TAGS"
+        },
+        {
+          "label": "Teile fehlen",
+          "value": "MISSING_PARTS"
+        }
+      ],
+      "validate": {
+        "required": true
+      }
+    },
+    {
+      "type": "checkbox",
+      "id": "Field_tags_present",
+      "key": "tags_present",
+      "label": "Etiketten vorhanden",
+      "defaultValue": false
+    },
+    {
+      "type": "checkbox",
+      "id": "Field_original_packaging",
+      "key": "original_packaging",
+      "label": "Originalverpackung vorhanden",
+      "defaultValue": false
+    },
+    {
+      "type": "textarea",
+      "id": "Field_inspector_note",
+      "key": "inspector_note",
+      "label": "Prüfnotiz",
+      "validate": {
+        "maxLength": 500
+      }
+    }
+  ],
+  "type": "default",
+  "id": "WS26_G2_DVG_S4_Wareneingang",
+  "executionPlatform": "Camunda Cloud",
+  "executionPlatformVersion": "8.10.0",
+  "schemaVersion": 16
+}
