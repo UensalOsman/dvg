@@ -9,6 +9,29 @@ zur Artikelbewertung und Statusnachrichten über RabbitMQ.
 [ARCHITEKTUR.md](sprint4_camunda/ARCHITEKTUR.md) zeigt den Aufbau des
 Retourenworkflows mit Camunda, den Sprint-2-Diensten und dem ERP-Simulator.
 
+## Sprint 4 – Retourenmeldung per Mail
+
+In Tasklist unter **Prozesse** den **ShopEasy · Soll-Prozess Sprint 4** starten.
+Den folgenden Text in **„Eingegangene Retourenmail (Übungsdaten)“** einfügen.
+
+```text
+Betreff: Retoure zu meiner Bestellung ORD-2026-510502
+
+Guten Tag,
+
+ich möchte ein T-Shirt aus dem ShopEasy-Webshop zurückgeben, weil es mir zu groß ist.
+Bestellnummer: ORD-2026-510502
+Retourennummer: RET-2026-51502
+Artikelnummer (SKU): SH-TSH-010-L
+Menge: 1
+
+Viele Grüße
+```
+
+In **„Retourenmail manuell erfassen“** den Verkaufskanal **ShopEasy-Webshop** wählen.
+Die Retourennummer als **Externe Meldenummer** eintragen, die übrigen Angaben übernehmen
+und die Aufgabe abschließen. Danach folgt **„Retourenlabel bereitstellen“**.
+
 ## Sprint 4 – gRPC-Client und Consumer
 
 Diese Befehle gehören jeweils zu **Request 2** der Demo-Ordner mit `sprint4DemoRun=51`.
@@ -44,29 +67,6 @@ $retoureId = 'a0c60530-239f-5edc-9c0b-eb3667ecbdc9'
 docker exec ws26-g2-shopeasy-grpc-1 python -m tools.warehouse_client result $retoureId SH-SWM-033-M
 docker logs ws26-g2-shopeasy-consumer-1 2>&1 | Select-String -SimpleMatch $retoureId -Context 6,8
 ```
-
-## Sprint 4 – Retourenmeldung per Mail
-
-In Tasklist unter **Prozesse** den **ShopEasy · Soll-Prozess Sprint 4** starten.
-Den folgenden Text in **„Eingegangene Retourenmail (Übungsdaten)“** einfügen.
-
-```text
-Betreff: Retoure zu meiner Bestellung ORD-2026-510502
-
-Guten Tag,
-
-ich möchte ein T-Shirt aus dem ShopEasy-Webshop zurückgeben, weil es mir zu groß ist.
-Bestellnummer: ORD-2026-510502
-Retourennummer: RET-2026-51502
-Artikelnummer (SKU): SH-TSH-010-L
-Menge: 1
-
-Viele Grüße
-```
-
-In **„Retourenmail manuell erfassen“** den Verkaufskanal **ShopEasy-Webshop** wählen.
-Die Retourennummer als **Externe Meldenummer** eintragen, die übrigen Angaben übernehmen
-und die Aufgabe abschließen. Danach folgt **„Retourenlabel bereitstellen“**.
 
 ## Umsetzung und KI-Unterstützung
 
