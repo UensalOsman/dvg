@@ -5,12 +5,339 @@
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
+    { "key": "sprint4BaseUrl", "value": "http://localhost:8001" },
+    { "key": "sprint4DemoRun", "value": "51" },
     { "key": "baseUrl", "value": "http://localhost:8000" },
     { "key": "externalReturnId", "value": "WS26-G2-POSTMAN-001" },
     { "key": "returnId", "value": "c14b7772-f3ba-577c-ba4f-49ec19aeb18a" },
     { "key": "orderId", "value": "BESTELLUNG-DEMO-001" }
   ],
   "item": [
+    {
+      "name": "Sprint 4 – Demo-Testfälle",
+      "description": "Die zwölf Requests melden je eine Übungsretoure über REST an. Zustandsangaben und Entscheidungen folgen anschließend in Camunda Tasklist. Die Antworten enthalten die interne `return_id` für die Zuordnung in Operate. Die externe Retourennummer und Bestellnummer sind im ERP-Format. Für einen neuen Durchlauf die zweistellige Collection-Variable `sprint4DemoRun` erhöhen, zum Beispiel von `51` auf `52`. Dieselbe externe Retourennummer erneut zu senden startet keine neue Instanz.",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Retoure angenommen (HTTP 200)', function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "",
+              "if (pm.response.code === 200) {",
+              "  const request = JSON.parse(pm.variables.replaceIn(pm.request.body.raw));",
+              "  const record = pm.response.json();",
+              "  pm.test('Retouren- und Bestellnummer stimmen überein', function () {",
+              "    pm.expect(record.external_return_id).to.eql(request.external_return_id);",
+              "    pm.expect(record.order_id).to.eql(request.order_id);",
+              "    pm.expect(record.return_id).to.be.a('string').and.not.empty;",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "item": [
+        {
+          "name": "Annahme",
+          "item": [
+            {
+              "name": "1 – Neuwertiges T-Shirt",
+              "request": {
+                "method": "POST",
+                "description": "In Tasklist bei „Sendungsmeldung erfassen“ den Status „Im Lager eingetroffen“ wählen. Bei „Zustand und Prüfmerkmale erfassen“ die folgenden Angaben eintragen.\n\n- Zustand bei Eingang: **Neuwertig**\n- Etiketten vorhanden: **Ja**\n- Originalverpackung vorhanden: **Ja**\n- Prüfnotiz: Ungetragen und vollständig.\n\nBei „Missbrauchshinweise manuell prüfen“ **Kein zusätzlicher Hinweis** wählen.\n\nErwartet wird `ACCEPT`. In Tasklist folgt „Bestand manuell im ERP buchen“.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"marketplace\": \"AMAZON\",\n  \"external_return_id\": \"RET-2026-{{sprint4DemoRun}}101\",\n  \"order_id\": \"ORD-2026-{{sprint4DemoRun}}0101\",\n  \"sku\": \"SH-TSH-010-M\",\n  \"quantity\": 1,\n  \"reason\": \"Größe passt nicht\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{sprint4BaseUrl}}/api/v1/returns"
+              }
+            },
+            {
+              "name": "2 – Neuwertige Winterjacke",
+              "request": {
+                "method": "POST",
+                "description": "In Tasklist bei „Sendungsmeldung erfassen“ den Status „Im Lager eingetroffen“ wählen. Bei „Zustand und Prüfmerkmale erfassen“ die folgenden Angaben eintragen.\n\n- Zustand bei Eingang: **Neuwertig**\n- Etiketten vorhanden: **Ja**\n- Originalverpackung vorhanden: **Ja**\n- Prüfnotiz: Keine Tragespuren, Etikett befestigt.\n\nBei „Missbrauchshinweise manuell prüfen“ **Kein zusätzlicher Hinweis** wählen.\n\nErwartet wird `ACCEPT`. Verwende die externe Retourennummer und die Bestellnummer aus der Antwort im ERP.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"marketplace\": \"ZALANDO\",\n  \"external_return_id\": \"RET-2026-{{sprint4DemoRun}}102\",\n  \"order_id\": \"ORD-2026-{{sprint4DemoRun}}0102\",\n  \"sku\": \"SH-JKT-150-L\",\n  \"quantity\": 1,\n  \"reason\": \"Artikel gefällt nicht\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{sprint4BaseUrl}}/api/v1/returns"
+              }
+            },
+            {
+              "name": "3 – Neuwertiger Wollpullover",
+              "request": {
+                "method": "POST",
+                "description": "In Tasklist bei „Sendungsmeldung erfassen“ den Status „Im Lager eingetroffen“ wählen. Bei „Zustand und Prüfmerkmale erfassen“ die folgenden Angaben eintragen.\n\n- Zustand bei Eingang: **Neuwertig**\n- Etiketten vorhanden: **Ja**\n- Originalverpackung vorhanden: **Ja**\n- Prüfnotiz: Vollständig in Originalverpackung.\n\nBei „Missbrauchshinweise manuell prüfen“ **Kein zusätzlicher Hinweis** wählen.\n\nErwartet wird `ACCEPT`. Die Bestandsbuchung ist als menschliche Aufgabe sichtbar.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"marketplace\": \"WEBSHOP\",\n  \"external_return_id\": \"RET-2026-{{sprint4DemoRun}}103\",\n  \"order_id\": \"ORD-2026-{{sprint4DemoRun}}0103\",\n  \"sku\": \"SH-PLV-019-M\",\n  \"quantity\": 1,\n  \"reason\": \"Andere Farbe gewünscht\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{sprint4BaseUrl}}/api/v1/returns"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ablehnung",
+          "item": [
+            {
+              "name": "1 – Beschädigte Sneaker",
+              "request": {
+                "method": "POST",
+                "description": "In Tasklist bei „Sendungsmeldung erfassen“ den Status „Im Lager eingetroffen“ wählen. Bei „Zustand und Prüfmerkmale erfassen“ die folgenden Angaben eintragen.\n\n- Zustand bei Eingang: **Beschädigt**\n- Etiketten vorhanden: **Ja**\n- Originalverpackung vorhanden: **Ja**\n- Prüfnotiz: Sohle am rechten Schuh löst sich.\n\nBei „Missbrauchshinweise manuell prüfen“ **Kein zusätzlicher Hinweis** wählen.\n\nErwartet wird `REJECT`. Bei „Warenbehandlung auswählen“ den Rückversand wählen.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"marketplace\": \"AMAZON\",\n  \"external_return_id\": \"RET-2026-{{sprint4DemoRun}}201\",\n  \"order_id\": \"ORD-2026-{{sprint4DemoRun}}0201\",\n  \"sku\": \"SH-SNK-011-42\",\n  \"quantity\": 1,\n  \"reason\": \"Größe passt nicht\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{sprint4BaseUrl}}/api/v1/returns"
+              }
+            },
+            {
+              "name": "2 – Deutlich getragene Jeans",
+              "request": {
+                "method": "POST",
+                "description": "In Tasklist bei „Sendungsmeldung erfassen“ den Status „Im Lager eingetroffen“ wählen. Bei „Zustand und Prüfmerkmale erfassen“ die folgenden Angaben eintragen.\n\n- Zustand bei Eingang: **Deutlich getragen**\n- Etiketten vorhanden: **Nein**\n- Originalverpackung vorhanden: **Nein**\n- Prüfnotiz: Deutliche Tragespuren an den Knien.\n\nBei „Missbrauchshinweise manuell prüfen“ **Kein zusätzlicher Hinweis** wählen.\n\nErwartet wird `REJECT`. Bei „Warenbehandlung auswählen“ für den Übungsfall die Spende wählen.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"marketplace\": \"ZALANDO\",\n  \"external_return_id\": \"RET-2026-{{sprint4DemoRun}}202\",\n  \"order_id\": \"ORD-2026-{{sprint4DemoRun}}0202\",\n  \"sku\": \"SH-JNS-201-32\",\n  \"quantity\": 1,\n  \"reason\": \"Artikel gefällt nicht\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{sprint4BaseUrl}}/api/v1/returns"
+              }
+            },
+            {
+              "name": "3 – Beschädigte Lederhandtasche",
+              "request": {
+                "method": "POST",
+                "description": "In Tasklist bei „Sendungsmeldung erfassen“ den Status „Im Lager eingetroffen“ wählen. Bei „Zustand und Prüfmerkmale erfassen“ die folgenden Angaben eintragen.\n\n- Zustand bei Eingang: **Beschädigt**\n- Etiketten vorhanden: **Nein**\n- Originalverpackung vorhanden: **Nein**\n- Prüfnotiz: Der Schulterriemen ist eingerissen.\n\nBei „Missbrauchshinweise manuell prüfen“ **Kein zusätzlicher Hinweis** wählen.\n\nErwartet wird `REJECT`. Bei „Warenbehandlung auswählen“ für den Übungsfall die Entsorgung wählen.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"marketplace\": \"WEBSHOP\",\n  \"external_return_id\": \"RET-2026-{{sprint4DemoRun}}203\",\n  \"order_id\": \"ORD-2026-{{sprint4DemoRun}}0203\",\n  \"sku\": \"SH-BAG-500\",\n  \"quantity\": 1,\n  \"reason\": \"Artikel passt nicht\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{sprint4BaseUrl}}/api/v1/returns"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Manuelle Überprüfung",
+          "item": [
+            {
+              "name": "1 – Blazer mit leichten Gebrauchsspuren",
+              "request": {
+                "method": "POST",
+                "description": "In Tasklist bei „Sendungsmeldung erfassen“ den Status „Im Lager eingetroffen“ wählen. Bei „Zustand und Prüfmerkmale erfassen“ die folgenden Angaben eintragen.\n\n- Zustand bei Eingang: **Leichte Gebrauchsspuren**\n- Etiketten vorhanden: **Ja**\n- Originalverpackung vorhanden: **Ja**\n- Prüfnotiz: Leichte Gebrauchsspuren am Ärmel.\n\nBei „Missbrauchshinweise manuell prüfen“ **Kein zusätzlicher Hinweis** wählen.\n\nErwartet wird `MANUAL_REVIEW`. In „Grenzfall prüfen und entscheiden“ **Annehmen** wählen und die leichten Spuren begründen.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"marketplace\": \"AMAZON\",\n  \"external_return_id\": \"RET-2026-{{sprint4DemoRun}}301\",\n  \"order_id\": \"ORD-2026-{{sprint4DemoRun}}0301\",\n  \"sku\": \"SH-BLZ-042-M\",\n  \"quantity\": 1,\n  \"reason\": \"Größe passt nicht\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{sprint4BaseUrl}}/api/v1/returns"
+              }
+            },
+            {
+              "name": "2 – Sommerkleid ohne Etikett",
+              "request": {
+                "method": "POST",
+                "description": "In Tasklist bei „Sendungsmeldung erfassen“ den Status „Im Lager eingetroffen“ wählen. Bei „Zustand und Prüfmerkmale erfassen“ die folgenden Angaben eintragen.\n\n- Zustand bei Eingang: **Etiketten fehlen**\n- Etiketten vorhanden: **Nein**\n- Originalverpackung vorhanden: **Ja**\n- Prüfnotiz: Das Originaletikett fehlt.\n\nBei „Missbrauchshinweise manuell prüfen“ **Kein zusätzlicher Hinweis** wählen.\n\nErwartet wird `MANUAL_REVIEW`. In „Grenzfall prüfen und entscheiden“ **Ablehnen** wählen und das fehlende Etikett begründen.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"marketplace\": \"ZALANDO\",\n  \"external_return_id\": \"RET-2026-{{sprint4DemoRun}}302\",\n  \"order_id\": \"ORD-2026-{{sprint4DemoRun}}0302\",\n  \"sku\": \"SH-DRS-077-S\",\n  \"quantity\": 1,\n  \"reason\": \"Artikel gefällt nicht\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{sprint4BaseUrl}}/api/v1/returns"
+              }
+            },
+            {
+              "name": "3 – Filzhut ohne Originalverpackung",
+              "request": {
+                "method": "POST",
+                "description": "In Tasklist bei „Sendungsmeldung erfassen“ den Status „Im Lager eingetroffen“ wählen. Bei „Zustand und Prüfmerkmale erfassen“ die folgenden Angaben eintragen.\n\n- Zustand bei Eingang: **Neuwertig**\n- Etiketten vorhanden: **Ja**\n- Originalverpackung vorhanden: **Nein**\n- Prüfnotiz: Ungetragen, aber in Ersatzverpackung.\n\nBei „Missbrauchshinweise manuell prüfen“ **Kein zusätzlicher Hinweis** wählen.\n\nErwartet wird `MANUAL_REVIEW`. In „Grenzfall prüfen und entscheiden“ **Annehmen** wählen und die Ersatzverpackung dokumentieren.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"marketplace\": \"WEBSHOP\",\n  \"external_return_id\": \"RET-2026-{{sprint4DemoRun}}303\",\n  \"order_id\": \"ORD-2026-{{sprint4DemoRun}}0303\",\n  \"sku\": \"SH-HAT-099\",\n  \"quantity\": 1,\n  \"reason\": \"Andere Farbe gewünscht\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{sprint4BaseUrl}}/api/v1/returns"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Service nicht erreichbar",
+          "item": [
+            {
+              "name": "1 – gRPC-Ausfall, danach Annahme der Stiefeletten",
+              "request": {
+                "method": "POST",
+                "description": "In Tasklist bei „Sendungsmeldung erfassen“ den Status „Im Lager eingetroffen“ wählen. Bei „Zustand und Prüfmerkmale erfassen“ die folgenden Angaben eintragen.\n\n- Zustand bei Eingang: **Neuwertig**\n- Etiketten vorhanden: **Ja**\n- Originalverpackung vorhanden: **Ja**\n- Prüfnotiz: Ungetragen und vollständig.\n\n**Vor dem Abschluss der Zustandserfassung** in PowerShell `docker stop ws26-g2-shopeasy-grpc-1` ausführen. Die Task abschließen. In Operate dieselbe Instanz öffnen und den Incident am Schritt „Zustand mit Sprint-2-Prüfdienst bewerten“ abwarten. Dann `docker start ws26-g2-shopeasy-grpc-1` ausführen. Sobald der Dienst verfügbar ist, in Operate **Retry** klicken.\n\nBei „Missbrauchshinweise manuell prüfen“ **Kein zusätzlicher Hinweis** wählen.\n\nNach dem Wiederanlauf wird `ACCEPT` erwartet. Weiter bis zur Bestandsbuchung.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"marketplace\": \"AMAZON\",\n  \"external_return_id\": \"RET-2026-{{sprint4DemoRun}}401\",\n  \"order_id\": \"ORD-2026-{{sprint4DemoRun}}0401\",\n  \"sku\": \"SH-BOT-020-39\",\n  \"quantity\": 1,\n  \"reason\": \"Größe passt nicht\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{sprint4BaseUrl}}/api/v1/returns"
+              }
+            },
+            {
+              "name": "2 – gRPC-Ausfall, danach Ablehnung des Badeanzugs",
+              "request": {
+                "method": "POST",
+                "description": "In Tasklist bei „Sendungsmeldung erfassen“ den Status „Im Lager eingetroffen“ wählen. Bei „Zustand und Prüfmerkmale erfassen“ die folgenden Angaben eintragen.\n\n- Zustand bei Eingang: **Beschädigt**\n- Etiketten vorhanden: **Ja**\n- Originalverpackung vorhanden: **Ja**\n- Prüfnotiz: Eine Seitennaht am Badeanzug ist gerissen.\n\n**Vor dem Abschluss der Zustandserfassung** in PowerShell `docker stop ws26-g2-shopeasy-grpc-1` ausführen. Die Task abschließen. In Operate dieselbe Instanz öffnen und den Incident am Schritt „Zustand mit Sprint-2-Prüfdienst bewerten“ abwarten. Dann `docker start ws26-g2-shopeasy-grpc-1` ausführen. Sobald der Dienst verfügbar ist, in Operate **Retry** klicken.\n\nBei „Missbrauchshinweise manuell prüfen“ **Kein zusätzlicher Hinweis** wählen.\n\nNach dem Wiederanlauf wird `REJECT` erwartet. Weiter zur Warenbehandlung.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"marketplace\": \"ZALANDO\",\n  \"external_return_id\": \"RET-2026-{{sprint4DemoRun}}402\",\n  \"order_id\": \"ORD-2026-{{sprint4DemoRun}}0402\",\n  \"sku\": \"SH-SWM-033-M\",\n  \"quantity\": 1,\n  \"reason\": \"Artikel gefällt nicht\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{sprint4BaseUrl}}/api/v1/returns"
+              }
+            },
+            {
+              "name": "3 – gRPC-Ausfall, danach manuelle Prüfung des Kaschmirschals",
+              "request": {
+                "method": "POST",
+                "description": "In Tasklist bei „Sendungsmeldung erfassen“ den Status „Im Lager eingetroffen“ wählen. Bei „Zustand und Prüfmerkmale erfassen“ die folgenden Angaben eintragen.\n\n- Zustand bei Eingang: **Leichte Gebrauchsspuren**\n- Etiketten vorhanden: **Ja**\n- Originalverpackung vorhanden: **Ja**\n- Prüfnotiz: Leichte Aufrauung an einer Kante des Schals.\n\n**Vor dem Abschluss der Zustandserfassung** in PowerShell `docker stop ws26-g2-shopeasy-grpc-1` ausführen. Die Task abschließen. In Operate dieselbe Instanz öffnen und den Incident am Schritt „Zustand mit Sprint-2-Prüfdienst bewerten“ abwarten. Dann `docker start ws26-g2-shopeasy-grpc-1` ausführen. Sobald der Dienst verfügbar ist, in Operate **Retry** klicken.\n\nBei „Missbrauchshinweise manuell prüfen“ **Kein zusätzlicher Hinweis** wählen.\n\nNach dem Wiederanlauf wird `MANUAL_REVIEW` erwartet. Die Grenzfallprüfung in Tasklist öffnen.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"marketplace\": \"WEBSHOP\",\n  \"external_return_id\": \"RET-2026-{{sprint4DemoRun}}403\",\n  \"order_id\": \"ORD-2026-{{sprint4DemoRun}}0403\",\n  \"sku\": \"SH-SCF-007\",\n  \"quantity\": 1,\n  \"reason\": \"Andere Farbe gewünscht\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{sprint4BaseUrl}}/api/v1/returns"
+              }
+            }
+          ]
+        }
+      ]
+    },
     {
       "name": "Sprint 4 – Retoure anmelden",
       "request": {
