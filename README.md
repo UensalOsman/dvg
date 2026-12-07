@@ -9,6 +9,42 @@ zur Artikelbewertung und Statusnachrichten über RabbitMQ.
 [ARCHITEKTUR.md](sprint4_camunda/ARCHITEKTUR.md) zeigt den Aufbau des
 Retourenworkflows mit Camunda, den Sprint-2-Diensten und dem ERP-Simulator.
 
+## Sprint 4 – gRPC-Client und Consumer
+
+Diese Befehle gehören jeweils zu **Request 2** der Demo-Ordner mit `sprint4DemoRun=51`.
+
+### Annahme – Neuwertige Winterjacke
+
+```powershell
+$retoureId = '12cce349-5b65-5d64-82fd-890393da4d74'
+docker exec ws26-g2-shopeasy-grpc-1 python -m tools.warehouse_client result $retoureId SH-JKT-150-L
+docker logs ws26-g2-shopeasy-consumer-1 2>&1 | Select-String -SimpleMatch $retoureId -Context 6,8
+```
+
+### Ablehnung – Deutlich getragene Jeans
+
+```powershell
+$retoureId = '1355bd23-2862-59b8-8aad-cab6814f7861'
+docker exec ws26-g2-shopeasy-grpc-1 python -m tools.warehouse_client result $retoureId SH-JNS-201-32
+docker logs ws26-g2-shopeasy-consumer-1 2>&1 | Select-String -SimpleMatch $retoureId -Context 6,8
+```
+
+### Manuelle Überprüfung – Sommerkleid ohne Etikett
+
+```powershell
+$retoureId = '44590fd3-2d16-5b31-be4e-0068415dfb7d'
+docker exec ws26-g2-shopeasy-grpc-1 python -m tools.warehouse_client result $retoureId SH-DRS-077-S
+docker logs ws26-g2-shopeasy-consumer-1 2>&1 | Select-String -SimpleMatch $retoureId -Context 6,8
+```
+
+### Service nicht erreichbar – Badeanzug nach Wiederanlauf
+
+```powershell
+$retoureId = 'a0c60530-239f-5edc-9c0b-eb3667ecbdc9'
+docker exec ws26-g2-shopeasy-grpc-1 python -m tools.warehouse_client result $retoureId SH-SWM-033-M
+docker logs ws26-g2-shopeasy-consumer-1 2>&1 | Select-String -SimpleMatch $retoureId -Context 6,8
+```
+
 ## Umsetzung und KI-Unterstützung
 
 ### 1. Mock-REST-API
