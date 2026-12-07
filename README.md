@@ -4,6 +4,11 @@ In Sprint 2 habe ich mit KI-Unterstützung die Bausteine für die Integration ei
 simulierten Retourenprozesses umgesetzt: eine Mock-REST-API, einen gRPC-Service
 zur Artikelbewertung und Statusnachrichten über RabbitMQ.
 
+## Sprint 4 – Systemarchitektur
+
+[ARCHITEKTUR.md](sprint4_camunda/ARCHITEKTUR.md) zeigt den Aufbau des
+Retourenworkflows mit Camunda, den Sprint-2-Diensten und dem ERP-Simulator.
+
 ## Umsetzung und KI-Unterstützung
 
 ### 1. Mock-REST-API
